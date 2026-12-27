@@ -597,6 +597,22 @@ const GAME_EXTRA_PRESETS = {
     ]},
     { key: 'workshopCollection', label: 'ID Collection Steam Workshop (optionnel)', type: 'text', default: '' },
   ],
+  sbox: [
+    { key: 'gamePackage', label: 'Jeu / Mode s&box (ex: facepunch.sandbox)', type: 'select', default: 'facepunch.sandbox', options: [
+      { value: 'facepunch.sandbox', label: 'Sandbox Officiel (facepunch.sandbox)' },
+      { value: 'facepunch.deathmatch98', label: 'Deathmatch 98 (FPS rétro)' },
+      { value: 'facepunch.pool', label: 'Billard / Pool' },
+      { value: 'custom', label: 'Autre jeu sbox.game (indique son identifiant ci-dessous)' },
+    ]},
+    { key: 'customGame', label: 'Identifiant jeu personnalisé sbox.game (ex: auteur.monjeu)', type: 'text', default: '' },
+    { key: 'mapPackage', label: 'Carte (Map sbox.game)', type: 'select', default: 'facepunch.flatgrass', options: [
+      { value: 'facepunch.flatgrass', label: 'Flatgrass (Grande plaine)' },
+      { value: 'facepunch.construct', label: 'Construct (Classique construction)' },
+      { value: 'facepunch.square', label: 'Square (Place / Ville)' },
+      { value: 'custom', label: 'Autre carte (indique son identifiant ci-dessous)' },
+    ]},
+    { key: 'customMap', label: 'Identifiant carte personnalisée (ex: auteur.macarte)', type: 'text', default: '' },
+  ],
   l4d2: [
     { key: 'map', label: 'Campagne (les 14 campagnes officielles)', type: 'select', default: 'c1m1_hotel', options: [
       { value: 'c1m1_hotel', label: 'Dead Center' },

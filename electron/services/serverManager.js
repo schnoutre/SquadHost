@@ -953,6 +953,34 @@ class ServerManager extends EventEmitter {
         }
         break;
       }
+      case 'sbox': {
+        const gamePkg =
+          opts.gamePackage === 'custom' && opts.customGame
+            ? opts.customGame.trim()
+            : opts.gamePackage && opts.gamePackage !== 'custom'
+            ? opts.gamePackage
+            : 'facepunch.sandbox';
+        const mapPkg =
+          opts.mapPackage === 'custom' && opts.customMap
+            ? opts.customMap.trim()
+            : opts.mapPackage && opts.mapPackage !== 'custom'
+            ? opts.mapPackage
+            : 'facepunch.flatgrass';
+        args = [
+          '+game',
+          gamePkg,
+          mapPkg,
+          '+hostname',
+          srv.name,
+          '+port',
+          String(srv.port),
+          '+net_query_port',
+          String(srv.port + 1),
+          '+maxplayers',
+          String(srv.maxPlayers),
+        ];
+        break;
+      }
       case 'cs2':
         args = [
           '-dedicated',

@@ -130,6 +130,23 @@ function getModSitesForGame(game, engine = null) {
     ];
   }
 
+  if (game.id === 'sbox') {
+    return [
+      {
+        name: 'sbox.game (Portail Officiel Facepunch)',
+        url: 'https://sbox.game/',
+        badge: 'Officiel • 100% Intégré',
+        desc: 'Trouve tous les jeux, modes, cartes et addons communautaires s&box (copie leur identifiant auteur.nom dans Réglages faciles !).',
+      },
+      {
+        name: 's&box Documentation Serveur',
+        url: 'https://docs.facepunch.com/s/sbox-dev',
+        badge: 'Officiel',
+        desc: 'Guides officiels Facepunch pour créer des modes, cartes et commandes serveur.',
+      },
+    ];
+  }
+
   if (game.id === 'terraria') {
     return [
       {
