@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SquadHost — Crée ton serveur entre potes en 1 clic (Gratuit)</title>
+    <meta
+      name="description"
+      content="Launcher Windows gratuit qui détecte tes jeux et crée des petits serveurs (2 à 10 joueurs) en 1 clic : 109+ jeux Nitrado & VeryGames, mods 1-clic, Playit.gg sans ouvrir de ports, tous les paramètres traduits en français."
+    />
+    <style>
+      :root {
+        --bg-950: #0b0e17;
+        --bg-900: #111625;
+        --bg-850: #161c2f;
+        --brand: #6366f1;
+        --brand-light: #818cf8;
+        --mint: #10b981;
+        --mint-light: #34d399;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: rgba(255, 255, 255, 0.1);
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html { scroll-behavior: smooth; }
+      body {
+        font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+        background: var(--bg-950);
+        color: var(--text);
+        line-height: 1.6;
+        overflow-x: hidden;
+      }
+      a { color: inherit; text-decoration: none; }
+      .bg-glow {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: -1;
+        background:
+          radial-gradient(ellipse 65% 45% at 20% 0%, rgba(99, 102, 241, 0.22), transparent 60%),
+          radial-gradient(ellipse 55% 40% at 85% 10%, rgba(16, 185, 129, 0.15), transparent 60%);
+      }
+      .container {
+        max-width: 1140px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      /* Navbar */
+      nav {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        background: rgba(11, 14, 23, 0.85);
+        backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--border);
+      }
+      .nav-inner {
+        height: 68px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 800;
+        font-size: 1.2rem;
+      }
+      .logo-badge {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #4f46e5, #10b981);
+        display: grid;
+        place-items: center;
+        font-weight: 900;
+        font-size: 0.95rem;
+        color: #fff;
+        box-shadow: 0 0 24px rgba(99, 102, 241, 0.45);
+      }
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        font-size: 0.9rem;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .nav-links a:hover { color: #fff; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 13px 24px;
+        border-radius: 14px;
+        font-weight: 800;
+        font-size: 0.95rem;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+      }
+      .btn:hover { transform: translateY(-2px); }
+      .btn-primary {
+        background: linear-gradient(135deg, #10b981, #14b8a6);
+        color: #052e16;
+        box-shadow: 0 8px 30px rgba(16, 185, 129, 0.35);
+      }
+      .btn-primary:hover { box-shadow: 0 12px 36px rgba(16, 185, 129, 0.5); }
+      .btn-secondary {
+        background: var(--bg-850);
+        color: #fff;
+        border-color: var(--border);
+      }
+      .btn-secondary:hover { background: #1e2640; border-color: rgba(129, 140, 248, 0.5); }
+      .btn-sm { padding: 9px 16px; font-size: 0.85rem; border-radius: 10px; }
+
+      /* Hero */
+      .hero {
+        padding: 76px 0 56px;
+        text-align: center;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgba(99, 102, 241, 0.16);
+        border: 1px solid rgba(129, 140, 248, 0.35);
+        color: #c7d2fe;
+        font-size: 0.82rem;
+        font-weight: 700;
+        margin-bottom: 22px;
+      }
+      .pill-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #34d399;
+        box-shadow: 0 0 10px #34d399;
+      }
+      h1 {
+        font-size: clamp(2.2rem, 5vw, 3.6rem);
+        font-weight: 900;
+        line-height: 1.12;
+        letter-spacing: -0.02em;
+        max-width: 840px;
+        margin: 0 auto 18px;
+      }
+      .gradient-text {
+        background: linear-gradient(90deg, #818cf8, #34d399);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      .hero-sub {
+        color: var(--muted);
+        font-size: 1.12rem;
+        max-width: 680px;
+        margin: 0 auto 32px;
+      }
+      .hero-cta {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 14px;
+        margin-bottom: 18px;
+      }
+      .hero-meta {
+        font-size: 0.82rem;
+        color: #64748b;
+      }
+
+      /* Stats strip */
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 16px;
+        margin: 44px 0 64px;
+      }
+      .stat-card {
+        background: rgba(17, 22, 37, 0.85);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 22px;
+        text-align: center;
+      }
+      .stat-num {
+        font-size: 2rem;
+        font-weight: 900;
+        color: #fff;
+      }
+      .stat-label {
+        font-size: 0.85rem;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+
+      /* Sections */
+      section { padding: 56px 0; }
+      .section-title {
+        text-align: center;
+        font-size: clamp(1.6rem, 3vw, 2.3rem);
+        font-weight: 900;
+        margin-bottom: 10px;
+      }
+      .section-sub {
+        text-align: center;
+        color: var(--muted);
+        max-width: 640px;
+        margin: 0 auto 36px;
+        font-size: 0.98rem;
+      }
+
+      /* 3 Steps */
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 20px;
+      }
+      .step-card {
+        background: var(--bg-900);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 26px;
+        position: relative;
+      }
+      .step-num {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        background: rgba(99, 102, 241, 0.2);
+        border: 1px solid rgba(129, 140, 248, 0.4);
+        color: var(--brand-light);
+        font-weight: 900;
+        display: grid;
+        place-items: center;
+        margin-bottom: 14px;
+      }
+      .step-card h3 { font-size: 1.08rem; margin-bottom: 8px; }
+      .step-card p { font-size: 0.9rem; color: var(--muted); }
+
+      /* Features grid */
+      .features {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 18px;
+      }
+      .feat {
+        background: var(--bg-900);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 24px;
+        transition: border-color 0.2s ease, transform 0.2s ease;
+      }
+      .feat:hover {
+        border-color: rgba(99, 102, 241, 0.5);
+        transform: translateY(-3px);
+      }
+      .feat-icon {
+        font-size: 1.8rem;
+        margin-bottom: 12px;
+        display: inline-block;
+      }
+      .feat h3 { font-size: 1.05rem; margin-bottom: 8px; }
+      .feat p { font-size: 0.88rem; color: var(--muted); }
+
+      /* Games catalog showcase */
+      .catalog-box {
+        background: var(--bg-900);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 28px;
+      }
+      .search-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+      .search-input {
+        flex: 1;
+        min-width: 240px;
+        padding: 12px 16px;
+        border-radius: 12px;
+        background: var(--bg-950);
+        border: 1px solid var(--border);
+        color: #fff;
+        font-size: 0.92rem;
+        outline: none;
+      }
+      .search-input:focus { border-color: var(--brand); }
+      .cat-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 18px;
+      }
+      .cat-pill {
+        padding: 7px 14px;
+        border-radius: 10px;
+        background: var(--bg-950);
+        border: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 0.82rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .cat-pill.active {
+        background: var(--brand);
+        border-color: var(--brand-light);
+        color: #fff;
+      }
+      .games-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+        gap: 10px;
+        max-height: 400px;
+        overflow-y: auto;
+        padding-right: 4px;
+      }
+      .game-chip {
+        background: var(--bg-950);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 11px 13px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 0.84rem;
+        font-weight: 700;
+      }
+      .game-chip small {
+        display: block;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      /* Final CTA */
+      .cta-box {
+        background: linear-gradient(135deg, rgba(79, 70, 229, 0.25), rgba(16, 185, 129, 0.18));
+        border: 1px solid rgba(129, 140, 248, 0.35);
+        border-radius: 26px;
+        padding: 46px 28px;
+        text-align: center;
+      }
+      .cta-box h2 { font-size: clamp(1.5rem, 3vw, 2.2rem); margin-bottom: 12px; }
+      .cta-box p { color: #cbd5e1; max-width: 580px; margin: 0 auto 26px; }
+
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 28px 0 40px;
+        text-align: center;
+        color: #64748b;
+        font-size: 0.84rem;
+      }
+      footer a { color: var(--brand-light); }
+
+      @media (max-width: 700px) {
+        .nav-links { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bg-glow"></div>
+
+    <nav>
+      <div class="container nav-inner">
+        <a href="#" class="logo">
+          <span class="logo-badge">SH</span>
+          <span>Squad<span style="color:#818cf8">Host</span></span>
+        </a>
+        <div class="nav-links">
+          <a href="#comment">Comment ça marche</a>
+          <a href="#fonctions">Fonctionnalités</a>
+          <a href="#jeux">Catalogue 109+ jeux</a>
+          <a href="https://github.com/schnoutre/SquadHost" target="_blank" rel="noreferrer">GitHub</a>
+        </div>
+        <a
+          href="https://github.com/schnoutre/SquadHost/releases/latest/download/install_SquadHost.exe"
+          class="btn btn-primary btn-sm"
+        >
+          ⬇ Télécharger (.exe)
+        </a>
+      </div>
+    </nav>
+
+    <main>
+      <!-- HERO -->
+      <section class="hero container">
+        <div class="pill">
+          <span class="pill-dot"></span>
+          100 % Gratuit • Windows 10/11 • Synchronisé en direct avec Nitrado
+        </div>
+        <h1>
+          Crée ton serveur entre potes en <span class="gradient-text">1 seul clic</span>.
+        </h1>
+        <p class="hero-sub">
+          SquadHost détecte tes jeux installés, télécharge et configure le serveur tout seul (même Java & SteamCMD),
+          installe tes mods et te donne un lien à envoyer sur Discord — <strong>zéro abonnement, zéro réglage box internet</strong>.
+        </p>
+
+        <div class="hero-cta">
+          <a
+            href="https://github.com/schnoutre/SquadHost/releases/latest/download/install_SquadHost.exe"
+            class="btn btn-primary"
+          >
+            🚀 Télécharger install_SquadHost.exe
+          </a>
+          <a
+            href="https://github.com/schnoutre/SquadHost/releases/latest/download/SquadHost.exe"
+            class="btn btn-secondary"
+          >
+            📦 Version Portable (SquadHost.exe)
+          </a>
+          <a
+            href="https://github.com/schnoutre/SquadHost"
+            target="_blank"
+            rel="noreferrer"
+            class="btn btn-secondary"
+          >
+            ⭐ Voir le code sur GitHub
+          </a>
+        </div>
+        <div class="hero-meta">
+          Pensé pour les petits serveurs de 2 à 10 potes • Installation 1-clic avec raccourci Bureau
+        </div>
+
+        <div class="stats">
+          <div class="stat-card">
+            <div class="stat-num" style="color:#34d399">109+</div>
+            <div class="stat-label">Jeux Nitrado & VeryGames (Synchro auto)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" style="color:#818cf8">0 €</div>
+            <div class="stat-label">Hébergé sur ton PC, sans abonnement</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" style="color:#fbbf24">100 % FR</div>
+            <div class="stat-label">Tous les paramètres traduits en français</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" style="color:#38bdf8">1 Clic</div>
+            <div class="stat-label">Mods, Modpacks, Sauvegarde & Clonage</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 ÉTAPES -->
+      <section id="comment" class="container">
+        <h2 class="section-title">Aussi simple que lancer un jeu</h2>
+        <p class="section-sub">
+          Pas besoin de savoir ce qu'est un port TCP, un fichier .ini ou SteamCMD : SquadHost s'occupe de tout.
+        </p>
+        <div class="steps">
+          <div class="step-card">
+            <div class="step-num">1</div>
+            <h3>Choisis ton jeu</h3>
+            <p>
+              Tes jeux Steam, Epic, Minecraft, GOG et Xbox sont détectés automatiquement. Choisis parmi les 109+ jeux du catalogue et sélectionne un profil 1-clic (<em>Détente, Équilibré, Officiel</em>).
+            </p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">2</div>
+            <h3>Clique sur « Démarrer »</h3>
+            <p>
+              SquadHost télécharge automatiquement le serveur, Java 25 ou SteamCMD, applique tes réglages (récolte, XP, cartes, mot de passe) et ajoute tes mods en 1 clic.
+            </p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">3</div>
+            <h3>Copie le lien à tes potes</h3>
+            <p>
+              Active le tunnel gratuit Playit.gg en 1 clic (rien à toucher sur ta box, rien à installer chez tes amis) ou envoie automatiquement l'annonce sur votre Discord !
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- FONCTIONNALITÉS -->
+      <section id="fonctions" class="container">
+        <h2 class="section-title">Tout ce que font Nitrado & VeryGames… en mieux</h2>
+        <p class="section-sub">
+          Conçu spécialement pour les groupes de 2 à 10 amis qui veulent jouer ensemble sans galérer.
+        </p>
+        <div class="features">
+          <div class="feat">
+            <span class="feat-icon">🔄</span>
+            <h3>Synchro Auto des nouveaux jeux</h3>
+            <p>
+              Connecté en direct à l'API Nitrado : dès qu'un nouveau jeu PC sort, SquadHost l'ajoute automatiquement, trouve son exécutable et traduit ses paramètres.
+            </p>
+          </div>
+          <div class="feat">
+            <span class="feat-icon">🎛️</span>
+            <h3>Tous les paramètres traduits en français</h3>
+            <p>
+              Fini les fichiers .ini/.eco en anglais ! Modifie récolte, XP, météorite, cartes (12 cartes ARK SE, 11 cartes ARK SA, 14 campagnes L4D2…), piles et poids avec des boutons ON/OFF et une recherche globale.
+            </p>
+          </div>
+          <div class="feat">
+            <span class="feat-icon">🧩</span>
+            <h3>Mods, Plugins & Modpacks 1-clic</h3>
+            <p>
+              Boutiques intégrées Modrinth (plugins Paper, mods & Modpacks entiers Fabric), Thunderstore (Valheim, Palworld, V Rising…), Steam Workshop + générateur de Pack Mods prêt pour tes potes.
+            </p>
+          </div>
+          <div class="feat">
+            <span class="feat-icon">📦</span>
+            <h3>Clonage & Sauvegarde entre amis</h3>
+            <p>
+              Coche l'option « Autoriser le clonage » pour exporter un <code>.squadpack.zip</code> (monde + mods + réglages). Tes potes peuvent reproduire exactement la partie chez eux en 1 clic !
+            </p>
+          </div>
+          <div class="feat">
+            <span class="feat-icon">🌐</span>
+            <h3>Tunnel Playit.gg, UPnP & Discord</h3>
+            <p>
+              Partage sans ouvrir les ports de ta box, Pare-feu Windows en 1 clic, et alertes automatiques dans ton salon Discord dès que le serveur ouvre ou ferme.
+            </p>
+          </div>
+          <div class="feat">
+            <span class="feat-icon">🛡️</span>
+            <h3>Auto-Backup, Retour en arrière & Veille</h3>
+            <p>
+              Sauvegarde automatique toutes les heures et à chaque arrêt, bouton « Revenir en arrière » en 1 clic, joueurs en direct (Admin/Kick/Whitelist), jauge CPU/RAM et mode arrière-plan.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- CATALOGUE INTERACTIF -->
+      <section id="jeux" class="container">
+        <h2 class="section-title">Aperçu du catalogue (109+ jeux)</h2>
+        <p class="section-sub">
+          Filtre ou recherche un jeu — et n'importe quel nouveau jeu sorti sur Nitrado s'ajoute tout seul dans l'application.
+        </p>
+
+        <div class="catalog-box">
+          <div class="search-bar">
+            <input
+              id="gameSearch"
+              class="search-input"
+              type="text"
+              placeholder="Rechercher un jeu : Minecraft, Eco, ARK, Valheim, Palworld, Rust, CS2, Bellwright..."
+            />
+          </div>
+          <div class="cat-pills" id="catPills"></div>
+          <div class="games-grid" id="gamesGrid"></div>
+        </div>
+      </section>
+
+      <!-- CTA FINAL -->
+      <section class="container">
+        <div class="cta-box">
+          <h2>Prêt à lancer votre serveur ce soir ?</h2>
+          <p>
+            Télécharge <strong>install_SquadHost.exe</strong> et ouvre ton premier serveur Minecraft, Eco, Valheim, Palworld ou ARK en moins d'une minute.
+          </p>
+          <div class="hero-cta">
+            <a
+              href="https://github.com/schnoutre/SquadHost/releases/latest/download/install_SquadHost.exe"
+              class="btn btn-primary"
+            >
+              ⬇ Télécharger install_SquadHost.exe (Windows)
+            </a>
+            <a
+              href="https://github.com/schnoutre/SquadHost/releases"
+              target="_blank"
+              rel="noreferrer"
+              class="btn btn-secondary"
+            >
+              Toutes les versions & Releases
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container">
+        SquadHost — Projet open-source hébergé sur
+        <a href="https://github.com/schnoutre/SquadHost" target="_blank" rel="noreferrer">github.com/schnoutre/SquadHost</a>
+        • Zéro abonnement, 100 % gratuit entre potes.
+      </div>
+    </footer>
+
+    <script>
+      const GAMES = [
+        { name: 'Minecraft Java (Paper/Fabric/Purpur)', cat: 'Sandbox', emoji: '⛏️' },
+        { name: 'Minecraft Bedrock (Crossplay)', cat: 'Sandbox', emoji: '🧱' },
+        { name: 'Eco', cat: 'Sandbox', emoji: '🌍' },
+        { name: 'Terraria', cat: 'Sandbox', emoji: '🌳' },
+        { name: 'Terraria tModLoader (Moddé)', cat: 'Sandbox', emoji: '🧪' },
+        { name: "Garry's Mod", cat: 'Sandbox', emoji: '🔧' },
+        { name: 'Core Keeper', cat: 'Sandbox', emoji: '💎' },
+        { name: 'Necesse', cat: 'Sandbox', emoji: '🏰' },
+        { name: 'Starbound', cat: 'Sandbox', emoji: '🚀' },
+        { name: 'Colony Survival', cat: 'Sandbox', emoji: '🏯' },
+        { name: 'PixARK', cat: 'Sandbox', emoji: '🦕' },
+        { name: 'Wurm Unlimited', cat: 'Sandbox', emoji: '⚒️' },
+        { name: 'Saleblazers', cat: 'Sandbox', emoji: '🏪' },
+        { name: 'Valheim', cat: 'Survie', emoji: '🪓' },
+        { name: 'Palworld', cat: 'Survie', emoji: '🐾' },
+        { name: 'Enshrouded', cat: 'Survie', emoji: '🔥' },
+        { name: 'V Rising', cat: 'Survie', emoji: '🦇' },
+        { name: 'ARK: Survival Evolved (12 cartes)', cat: 'Survie', emoji: '🦖' },
+        { name: 'ARK: Survival Ascended (11 cartes)', cat: 'Survie', emoji: '🦕' },
+        { name: 'Rust', cat: 'Survie', emoji: '🛢️' },
+        { name: '7 Days to Die', cat: 'Survie', emoji: '🩸' },
+        { name: 'Project Zomboid', cat: 'Survie', emoji: '🧟' },
+        { name: 'Conan Exiles', cat: 'Survie', emoji: '⚔️' },
+        { name: 'DayZ', cat: 'Survie', emoji: '🧭' },
+        { name: 'SCUM', cat: 'Survie', emoji: '🏝️' },
+        { name: 'Abiotic Factor', cat: 'Survie', emoji: '🧪' },
+        { name: 'Soulmask', cat: 'Survie', emoji: '🎭' },
+        { name: 'Unturned (Gratuit)', cat: 'Survie', emoji: '🎒' },
+        { name: "Don't Starve Together", cat: 'Survie', emoji: '🕯️' },
+        { name: 'The Forest', cat: 'Survie', emoji: '🌲' },
+        { name: 'Sons of the Forest', cat: 'Survie', emoji: '🏕️' },
+        { name: 'LOTR: Return to Moria', cat: 'Survie', emoji: '⚒️' },
+        { name: 'Icarus', cat: 'Survie', emoji: '🪐' },
+        { name: 'Smalland: Survive the Wilds', cat: 'Survie', emoji: '🐞' },
+        { name: 'Nightingale', cat: 'Survie', emoji: '🃏' },
+        { name: 'The Isle', cat: 'Survie', emoji: '🐊' },
+        { name: 'ASKA', cat: 'Survie', emoji: '🛡️' },
+        { name: 'Sunkenland', cat: 'Survie', emoji: '🤿' },
+        { name: 'HumanitZ', cat: 'Survie', emoji: '🚙' },
+        { name: 'VEIN', cat: 'Survie', emoji: '🧟' },
+        { name: 'Bellwright (Synchro Auto)', cat: 'Survie', emoji: '🏰' },
+        { name: 'Duckside (Synchro Auto)', cat: 'Survie', emoji: '🦆' },
+        { name: 'RuneScape: Dragonwilds (Synchro Auto)', cat: 'Survie', emoji: '🐉' },
+        { name: 'Aloft (Synchro Auto)', cat: 'Survie', emoji: '☁️' },
+        { name: 'Satisfactory', cat: 'Simulation', emoji: '🏭' },
+        { name: 'Factorio (Synchro Auto)', cat: 'Simulation', emoji: '⚙️' },
+        { name: 'Space Engineers', cat: 'Simulation', emoji: '🛸' },
+        { name: 'Empyrion - Galactic Survival', cat: 'Simulation', emoji: '🚀' },
+        { name: 'Avorion', cat: 'Simulation', emoji: '🌌' },
+        { name: 'Stationeers', cat: 'Simulation', emoji: '🛰️' },
+        { name: 'Stormworks', cat: 'Simulation', emoji: '🚁' },
+        { name: 'Astroneer', cat: 'Simulation', emoji: '👨‍🚀' },
+        { name: 'Barotrauma', cat: 'Simulation', emoji: '🌊' },
+        { name: 'Euro Truck Simulator 2', cat: 'Simulation', emoji: '🚛' },
+        { name: 'American Truck Simulator', cat: 'Simulation', emoji: '🚚' },
+        { name: 'Assetto Corsa', cat: 'Course', emoji: '🏁' },
+        { name: 'Assetto Corsa Competizione', cat: 'Course', emoji: '🏎️' },
+        { name: 'rFactor 2', cat: 'Course', emoji: '🏁' },
+        { name: 'Automobilista 2', cat: 'Course', emoji: '🏎️' },
+        { name: 'Wreckfest', cat: 'Course', emoji: '💥' },
+        { name: 'Counter-Strike 2 (Gratuit)', cat: 'FPS & Action', emoji: '🎯' },
+        { name: 'Counter-Strike: Source', cat: 'FPS & Action', emoji: '💣' },
+        { name: 'Counter-Strike 1.6', cat: 'FPS & Action', emoji: '🕹️' },
+        { name: 'Left 4 Dead 2 (14 campagnes)', cat: 'FPS & Action', emoji: '🧟‍♂️' },
+        { name: 'Team Fortress 2 (Gratuit)', cat: 'FPS & Action', emoji: '🎩' },
+        { name: 'Arma Reforger', cat: 'FPS & Action', emoji: '🎖️' },
+        { name: 'Arma 3', cat: 'FPS & Action', emoji: '🪖' },
+        { name: 'Squad', cat: 'FPS & Action', emoji: '🪖' },
+        { name: 'Insurgency: Sandstorm', cat: 'FPS & Action', emoji: '🎯' },
+        { name: 'Killing Floor 2', cat: 'FPS & Action', emoji: '💀' },
+        { name: 'Mordhau', cat: 'FPS & Action', emoji: '⚔️' },
+        { name: 'Mount & Blade II: Bannerlord', cat: 'FPS & Action', emoji: '🐎' },
+        { name: 'Holdfast: Nations At War', cat: 'FPS & Action', emoji: '🎺' },
+        { name: 'Pavlov VR', cat: 'FPS & Action', emoji: '🥽' },
+        { name: 'SCP: Secret Laboratory (Synchro Auto)', cat: 'FPS & Action', emoji: '☣️' },
+        { name: 'Risk of Rain 2 (Synchro Auto)', cat: 'FPS & Action', emoji: '🌧️' },
+        { name: 'Sven Co-op (Gratuit)', cat: 'FPS & Action', emoji: '👾' },
+        { name: 'No More Room in Hell (Gratuit)', cat: 'FPS & Action', emoji: '🧟' },
+      ];
+
+      const cats = ['Tous', 'Sandbox', 'Survie', 'Simulation', 'Course', 'FPS & Action'];
+      let activeCat = 'Tous';
+      const pillsEl = document.getElementById('catPills');
+      const gridEl = document.getElementById('gamesGrid');
+      const searchEl = document.getElementById('gameSearch');
+
+      function renderPills() {
+        pillsEl.innerHTML = cats
+          .map(
+            (c) =>
+              `<button class="cat-pill ${c === activeCat ? 'active' : ''}" data-cat="${c}">${c}</button>`
+          )
+          .join('');
+        pillsEl.querySelectorAll('.cat-pill').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeCat = btn.dataset.cat;
+            renderPills();
+            renderGames();
+          });
+        });
+      }
+
+      function renderGames() {
+        const q = searchEl.value.trim().toLowerCase();
+        const list = GAMES.filter(
+          (g) =>
+            (activeCat === 'Tous' || g.cat === activeCat) &&
+            (!q || g.name.toLowerCase().includes(q) || g.cat.toLowerCase().includes(q))
+        );
+        gridEl.innerHTML = list
+          .map(
+            (g) =>
+              `<div class="game-chip"><span>${g.emoji}</span><div>${g.name}<small>${g.cat}</small></div></div>`
+          )
+          .join('');
+      }
+
+      searchEl.addEventListener('input', renderGames);
+      renderPills();
+      renderGames();
+    </script>
+  </body>
+</html>

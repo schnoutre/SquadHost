@@ -1,0 +1,7 @@
+node_modules/
+dist/
+release/
+install_SquadHost.exe
+*.log
+.DS_Store
+Thumbs.db
