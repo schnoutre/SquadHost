@@ -286,7 +286,7 @@ const BASE_GAMES_CATALOG = [
     emoji: '🏰',
     bannerUrl: steamBanner(1169040),
     tags: ['Nitrado', 'VeryGames', 'Léger', 'Coop'],
-    executableCandidates: ['StartServer.bat', 'jre/bin/java.exe'],
+    executableCandidates: ['jre/bin/java.exe', 'StartServer.bat'],
     joinInstructions:
       'Dans Necesse → Multijoueur → Ajouter un serveur → colle l’adresse et le port (14159).',
     configType: 'necesse',
@@ -300,6 +300,7 @@ const BASE_GAMES_CATALOG = [
     provider: 'steamcmd',
     popular: false,
     beginnerFriendly: true,
+    requiresSteamLogin: true,
     steamClientAppId: 211820,
     steamServerAppId: 533830,
     defaultPort: 21025,
@@ -313,7 +314,7 @@ const BASE_GAMES_CATALOG = [
     accent: '#06b6d4',
     emoji: '🚀',
     bannerUrl: steamBanner(211820),
-    tags: ['VeryGames', 'Nitrado', 'Espace'],
+    tags: ['VeryGames', 'Nitrado', 'Espace', 'Compte Steam requis'],
     executableCandidates: ['win64/starbound_server.exe', 'win32/starbound_server.exe'],
     joinInstructions:
       'Dans Starbound → Rejoindre une partie → entre l’adresse du serveur et le mot de passe.',
@@ -931,6 +932,15 @@ const BASE_GAMES_CATALOG = [
     executableCandidates: ['bin64/dontstarve_dedicated_server_nullrenderer_x64.exe', 'bin/dontstarve_dedicated_server_nullrenderer.exe'],
     joinInstructions:
       'Dans Don’t Starve Together → Parcourir les parties → cherche le nom de ton serveur !',
+    extraOptions: [
+      {
+        key: 'dstToken',
+        label: 'Token Cluster Klei (accounts.klei.com — vide = mode LAN/hors-ligne)',
+        type: 'text',
+        default: '',
+        placeholder: 'Colle ton Cluster Token Klei pour jouer en ligne (optionnel)',
+      },
+    ],
     configType: 'dst',
   },
   {
@@ -1002,9 +1012,9 @@ const BASE_GAMES_CATALOG = [
     shortDesc: 'La suite de The Forest : survie, construction réaliste et Kelvin votre pote IA !',
     category: 'Survie',
     provider: 'steamcmd',
-    popular: false,
-    beginnerFriendly: false,
-    requiresSteamLogin: true,
+    popular: true,
+    beginnerFriendly: true,
+    requiresSteamLogin: false,
     steamClientAppId: 1326470,
     steamServerAppId: 2465200,
     defaultPort: 8766,
@@ -1018,7 +1028,7 @@ const BASE_GAMES_CATALOG = [
     accent: '#166534',
     emoji: '🏕️',
     bannerUrl: steamBanner(1326470),
-    tags: ['Nitrado', 'VeryGames', 'Compte Steam requis'],
+    tags: ['Nitrado', 'VeryGames', 'Survie Coop'],
     executableCandidates: ['SonsOfTheForestDS.exe'],
     joinInstructions:
       'Dans Sons of the Forest → Multijoueur → Rejoindre → Dédié → cherche le nom de ton serveur.',
@@ -1127,7 +1137,7 @@ const BASE_GAMES_CATALOG = [
     emoji: '🚙',
     bannerUrl: steamBanner(1766060),
     tags: ['Nitrado', 'VeryGames', 'Zombies'],
-    executableCandidates: ['TSSGameServer.exe'],
+    executableCandidates: ['HumanitZServer.exe', 'TSSGameServer.exe'],
     joinInstructions:
       'Dans HumanitZ → Multijoueur → Connexion directe → entre l’IP et le port 7777.',
     configType: 'humanitz',
@@ -1474,6 +1484,7 @@ const BASE_GAMES_CATALOG = [
     provider: 'steamcmd',
     popular: false,
     beginnerFriendly: false,
+    requiresSteamLogin: true,
     steamClientAppId: 107410,
     steamServerAppId: 233780,
     defaultPort: 2302,
@@ -1487,7 +1498,7 @@ const BASE_GAMES_CATALOG = [
     accent: '#4d7c0f',
     emoji: '🪖',
     bannerUrl: steamBanner(107410),
-    tags: ['Nitrado', 'VeryGames', 'Tactique'],
+    tags: ['Nitrado', 'VeryGames', 'Tactique', 'Compte Steam requis'],
     executableCandidates: ['arma3server_x64.exe', 'arma3server.exe'],
     joinInstructions:
       'Dans le launcher Arma 3 → Serveurs → Connexion directe → colle l’adresse et le port 2302.',

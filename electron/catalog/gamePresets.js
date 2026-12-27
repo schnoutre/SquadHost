@@ -280,10 +280,10 @@ const GAME_EXTRA_PRESETS = {
   '7-days-to-die': [
     { key: 'world', label: 'Carte (Navezgane, Pregen ou Aléatoire)', type: 'select', default: 'Navezgane', options: [
       { value: 'Navezgane', label: 'Navezgane (Carte officielle faite main)' },
-      { value: 'PREGEN04k1', label: 'Pregen 4K (Petite — rapide)' },
-      { value: 'PREGEN06k1', label: 'Pregen 6K (Moyenne — idéale potes)' },
-      { value: 'PREGEN08k1', label: 'Pregen 8K (Grande)' },
-      { value: 'PREGEN10k1', label: 'Pregen 10K (Immense)' },
+      { value: 'Pregen04k1', label: 'Pregen 4K (Petite — rapide)' },
+      { value: 'Pregen06k1', label: 'Pregen 6K (Moyenne — idéale potes)' },
+      { value: 'Pregen08k1', label: 'Pregen 8K (Grande)' },
+      { value: 'Pregen10k1', label: 'Pregen 10K (Immense)' },
       { value: 'RWG', label: 'Monde Aléatoire (Random Gen)' },
     ]},
     { key: 'difficulty', label: 'Difficulté des zombies', type: 'select', default: '2', options: [

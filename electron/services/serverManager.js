@@ -684,7 +684,8 @@ class ServerManager extends EventEmitter {
         MaxConnectedAdmins: 4,
         Password: srv.password || '',
         SaveName: 'MondePotes',
-        GameSettingsPreset: opts.mode || 'StandardPvE',
+        // Vide "" pour que V Rising applique bien ServerGameSettings.json (sinon il l'ignore !)
+        GameSettingsPreset: '',
         ListOnMasterServer: false,
       };
       fs.writeFileSync(
@@ -753,7 +754,10 @@ class ServerManager extends EventEmitter {
         setProp('ServerPassword', srv.password || '');
         setProp('ServerPort', srv.port);
         setProp('ServerMaxPlayerCount', srv.maxPlayers);
-        if (opts.world) setProp('GameWorld', opts.world);
+        if (opts.world) {
+          const normalizedWorld = String(opts.world).replace(/^PREGEN/, 'Pregen');
+          setProp('GameWorld', normalizedWorld);
+        }
         setProp('GameDifficulty', opts.difficulty ?? '2');
         setProp('XPMultiplier', opts.xpMult ?? '100');
         setProp('LootAbundance', opts.lootAbundance ?? '100');
@@ -766,14 +770,410 @@ class ServerManager extends EventEmitter {
       return;
     }
 
-    if (game.configType === 'source') {
-      const modFolder =
-        game.id === 'garrys-mod'
-          ? 'garrysmod'
-          : game.id === 'l4d2'
-          ? 'left4dead2'
-          : 'tf';
-      const cfgDir = path.join(dir, modFolder, 'cfg');
+    if (game.configType === 'tmodloader') {
+      const worldsDir = path.join(dir, 'Worlds');
+      fs.mkdirSync(worldsDir, { recursive: true });
+      const cfg = [
+        `world=${path.join(worldsDir, 'MondePotes.wld')}`,
+        `autocreate=${opts.worldSize || '2'}`,
+        `worldname=${srv.name}`,
+        `difficulty=${opts.difficulty || '0'}`,
+        `maxplayers=${srv.maxPlayers}`,
+        `port=${srv.port}`,
+        `password=${srv.password || ''}`,
+        `motd=Bienvenue sur ${srv.name} !`,
+        'upnp=1',
+      ].join('\r\n');
+      fs.writeFileSync(path.join(dir, 'serverconfig.txt'), cfg + '\r\n', 'utf8');
+      return;
+    }
+
+    if (game.configType === 'zomboid') {
+      const srvCfgDir = path.join(dir, 'Zomboid', 'Server');
+      fs.mkdirSync(srvCfgDir, { recursive: true });
+      const ini = [
+        `PublicName=${srv.name}`,
+        `Public=false`,
+        `Password=${srv.password || ''}`,
+        `DefaultPort=${srv.port}`,
+        `UDPPort=${srv.port + 1}`,
+        `MaxPlayers=${srv.maxPlayers}`,
+        `PVP=${opts.pvp ? 'true' : 'false'}`,
+        `PauseEmpty=${opts.pauseEmpty === false ? 'false' : 'true'}`,
+        `Open=true`,
+        `Map=${opts.map || 'Muldraugh, KY'}`,
+      ].join('\r\n');
+      fs.writeFileSync(path.join(srvCfgDir, 'SquadHost.ini'), ini + '\r\n', 'utf8');
+      return;
+    }
+
+    if (game.configType === 'dst') {
+      const clusterDir = path.join(dir, 'SaveData', 'DoNotStarveTogether', 'Cluster_1');
+      const masterDir = path.join(clusterDir, 'Master');
+      fs.mkdirSync(masterDir, { recursive: true });
+      const token = String(opts.dstToken || '').trim();
+      const clusterIni = [
+        '[GAMEPLAY]',
+        `game_mode = ${opts.gamemode || 'survival'}`,
+        `max_players = ${srv.maxPlayers}`,
+        `pvp = ${opts.pvp ? 'true' : 'false'}`,
+        'pause_when_empty = true',
+        '',
+        '[NETWORK]',
+        `cluster_name = ${srv.name}`,
+        'cluster_description = Serveur prive SquadHost entre potes',
+        `cluster_password = ${srv.password || ''}`,
+        `offline_cluster = ${token ? 'false' : 'true'}`,
+        'cluster_intention = cooperative',
+        'tick_rate = 15',
+        '',
+        '[MISC]',
+        'console_enabled = true',
+        '',
+        '[SHARD]',
+        'shard_enabled = false',
+      ].join('\r\n');
+      fs.writeFileSync(path.join(clusterDir, 'cluster.ini'), clusterIni + '\r\n', 'utf8');
+      const serverIni = [
+        '[NETWORK]',
+        `server_port = ${srv.port}`,
+        '',
+        '[SHARD]',
+        'is_master = true',
+        '',
+        '[STEAM]',
+        `master_server_port = ${srv.port + 1}`,
+        `authentication_port = ${srv.port + 2}`,
+      ].join('\r\n');
+      fs.writeFileSync(path.join(masterDir, 'server.ini'), serverIni + '\r\n', 'utf8');
+      if (token) {
+        fs.writeFileSync(path.join(clusterDir, 'cluster_token.txt'), token, 'utf8');
+      }
+      return;
+    }
+
+    if (game.configType === 'the-forest') {
+      const savesDir = path.join(dir, 'saves');
+      fs.mkdirSync(savesDir, { recursive: true });
+      const cfg = [
+        'serverIP 0.0.0.0',
+        `serverSteamPort ${srv.port + 1}`,
+        `serverGamePort ${srv.port}`,
+        `serverQueryPort ${srv.port + 2}`,
+        `serverName ${srv.name}`,
+        `serverPlayers ${srv.maxPlayers}`,
+        'enableVAC on',
+        `serverPassword ${srv.password || ''}`,
+        `serverPasswordAdmin ${srv.password || 'admin1234'}`,
+        'serverSteamAccount ',
+        'serverAutoSaveInterval 15',
+        `difficulty ${opts.difficulty || 'Normal'}`,
+        'initType Continue',
+        'slot 1',
+        'showLogs on',
+        `saveFolderPath ${savesDir}`,
+      ].join('\r\n');
+      fs.writeFileSync(path.join(dir, 'server.cfg'), cfg + '\r\n', 'utf8');
+      return;
+    }
+
+    if (game.configType === 'sotf') {
+      const userDataDir = path.join(dir, 'userdata');
+      fs.mkdirSync(userDataDir, { recursive: true });
+      const cfg = {
+        IpAddress: '0.0.0.0',
+        GamePort: srv.port,
+        QueryPort: 27016,
+        BlobSyncPort: 9700,
+        ServerName: srv.name,
+        MaxPlayers: srv.maxPlayers,
+        Password: srv.password || '',
+        LanOnly: false,
+        SaveSlot: 1,
+        SaveMode: 'Continue',
+        GameMode: opts.difficulty || 'Normal',
+        SaveInterval: 600,
+        IdleDayCycleSpeed: 0.0,
+        IdleTargetFramerate: 5,
+        ActiveTargetFramerate: 60,
+        LogFilesEnabled: true,
+        TimestampLogFilenames: true,
+        TimestampLogEntries: true,
+        CustomGameModeSettings: {},
+      };
+      fs.writeFileSync(path.join(userDataDir, 'dedicatedserver.cfg'), JSON.stringify(cfg, null, 2), 'utf8');
+      return;
+    }
+
+    if (game.configType === 'conan') {
+      const cfgDir = path.join(dir, 'ConanSandbox', 'Saved', 'Config', 'WindowsServer');
+      fs.mkdirSync(cfgDir, { recursive: true });
+      const engineIni = [
+        '[OnlineSubsystemSteam]',
+        `ServerName=${srv.name}`,
+        `ServerPassword=${srv.password || ''}`,
+      ].join('\r\n');
+      fs.writeFileSync(path.join(cfgDir, 'Engine.ini'), engineIni + '\r\n', 'utf8');
+      const srvIni = [
+        '[ServerSettings]',
+        `HarvestAmountMultiplier=${opts.harvestMult || 2.0}`,
+        `PlayerXPRateMultiplier=${opts.xpMult || 2.0}`,
+        `PVPEnabled=${opts.pvp ? 'True' : 'False'}`,
+        `DropEquipmentOnDeath=${opts.dropOnDeath ? 'True' : 'False'}`,
+      ].join('\r\n');
+      fs.writeFileSync(path.join(cfgDir, 'ServerSettings.ini'), srvIni + '\r\n', 'utf8');
+      return;
+    }
+
+    if (game.configType === 'icarus') {
+      const cfgDir = path.join(dir, 'Icarus', 'Saved', 'Config', 'WindowsServer');
+      fs.mkdirSync(cfgDir, { recursive: true });
+      const ini = [
+        '[/Script/Icarus.DedicatedServerSettings]',
+        `SessionName=${srv.name}`,
+        `JoinPassword=${srv.password || ''}`,
+        `MaxPlayers=${srv.maxPlayers}`,
+        `AdminPassword=${srv.password || 'admin1234'}`,
+        'ShutdownIfNotJoinedFor=300.000000',
+        'ShutdownIfEmptyFor=300.000000',
+        'AllowNonAdminsToLaunchProspects=True',
+        'AllowNonAdminsToDeleteProspects=False',
+      ].join('\r\n');
+      fs.writeFileSync(path.join(cfgDir, 'ServerSettings.ini'), ini + '\r\n', 'utf8');
+      return;
+    }
+
+    if (game.configType === 'moria') {
+      const ini = [
+        '[World]',
+        `Name=${srv.name}`,
+        'OptionalWorldFilename=',
+        '[World.Create]',
+        'Type=campaign',
+        'Seed=random',
+        `Difficulty.Preset=${opts.difficulty || 'normal'}`,
+        '[Host]',
+        'ListenAddress=0.0.0.0',
+        `ListenPort=${srv.port}`,
+        'AdvertiseAddress=auto',
+        'AdvertisePort=',
+        'InitialConnectionRetryTime=120',
+        'AfterDisconnectionRetryTime=600',
+        '[Console]',
+        'Enabled=true',
+        '[Performance]',
+        'ServerFPS=60',
+        'LoadedAreaLimit=12',
+      ].join('\r\n');
+      fs.writeFileSync(path.join(dir, 'MoriaServerConfig.ini'), ini + '\r\n', 'utf8');
+      return;
+    }
+
+    if (game.configType === 'dayz') {
+      const mission = opts.map || 'dayzOffline.chernarusplus';
+      const cfg = [
+        `hostname = "${srv.name}";`,
+        `password = "${srv.password || ''}";`,
+        `passwordAdmin = "${srv.password || 'admin1234'}";`,
+        `maxPlayers = ${srv.maxPlayers};`,
+        'verifySignatures = 2;',
+        'forceSameBuild = 1;',
+        'disableVoN = 0;',
+        'vonCodecQuality = 20;',
+        'disable3rdPerson = 0;',
+        'disableCrosshair = 0;',
+        'serverTime = "SystemTime";',
+        'serverTimeAcceleration = 6;',
+        'serverNightTimeAcceleration = 4;',
+        'serverTimePersistent = 1;',
+        'guaranteedUpdates = 1;',
+        'loginQueueConcurrentPlayers = 5;',
+        'loginQueueMaxPlayers = 500;',
+        'instanceId = 1;',
+        'storageAutoFix = 1;',
+        'class Missions {',
+        '  class DayZ {',
+        `    template="${mission}";`,
+        '  };',
+        '};',
+      ].join('\r\n');
+      fs.writeFileSync(path.join(dir, 'serverDZ.cfg'), cfg + '\r\n', 'utf8');
+      return;
+    }
+
+    if (game.configType === 'astroneer') {
+      const cfgDir = path.join(dir, 'Astro', 'Saved', 'Config', 'WindowsServer');
+      fs.mkdirSync(cfgDir, { recursive: true });
+      const astroIni = [
+        '[/Script/Astro.AstroServerSettings]',
+        `ServerName=${srv.name}`,
+        `ServerPassword=${srv.password || ''}`,
+        `MaximumPlayerCount=${srv.maxPlayers}`,
+        'OwnerName=SquadHost',
+        'AutoSaveGameInterval=900',
+        'BackupSaveGamesInterval=7200',
+        'ActiveSaveFileDescriptiveName=MondePotes',
+      ].join('\r\n');
+      fs.writeFileSync(path.join(cfgDir, 'AstroServerSettings.ini'), astroIni + '\r\n', 'utf8');
+      const engineIni = `[URL]\nPort=${srv.port}\n`;
+      fs.writeFileSync(path.join(cfgDir, 'Engine.ini'), engineIni, 'utf8');
+      return;
+    }
+
+    if (game.configType === 'barotrauma') {
+      const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      const xml = `<serversettings\n  name="${esc(srv.name)}"\n  public="false"\n  port="${srv.port}"\n  queryport="${srv.port + 1}"\n  password="${esc(srv.password)}"\n  maxplayers="${srv.maxPlayers}"\n  playstyle="Serious"\n  gamemode="Campaign"\n  autostart="false" />\n`;
+      fs.writeFileSync(path.join(dir, 'serversettings.xml'), xml, 'utf8');
+      return;
+    }
+
+    if (game.configType === 'ets2' || game.configType === 'ats') {
+      const subName = game.configType === 'ets2' ? 'Euro Truck Simulator 2' : 'American Truck Simulator';
+      const userDataDir = path.join(dir, 'userdata', subName);
+      fs.mkdirSync(userDataDir, { recursive: true });
+      const sii = [
+        'SiiNunit',
+        '{',
+        'server_config : _nameless.squadhost {',
+        ` lobby_name: "${srv.name}"`,
+        ' description: "Convoi prive SquadHost"',
+        ' welcome_message: "Bienvenue dans le convoi !"',
+        ` password: "${srv.password || ''}"`,
+        ` max_players: ${Math.min(8, srv.maxPlayers)}`,
+        ' max_vehicles_total: 100',
+        ' max_ai_vehicles_player: 50',
+        ' max_ai_vehicles_player_spawn: 50',
+        ` connection_virtual_port: 100`,
+        ` query_virtual_port: 101`,
+        ` connection_dedicated_port: ${srv.port}`,
+        ` query_dedicated_port: ${srv.port + 1}`,
+        ' server_logon_token: ""',
+        ' player_damage: true',
+        ' traffic: true',
+        ' hide_in_company: false',
+        ' hide_colliding: true',
+        ' force_speed_limiter: false',
+        ' mods_optioning: true',
+        ' timezones: 0',
+        ' service_no_collision: false',
+        ' in_menu_ghosting: false',
+        ' name_tags: true',
+        ' friends_only: false',
+        ' show_server: true',
+        '}',
+        '}',
+      ].join('\r\n');
+      fs.writeFileSync(path.join(userDataDir, 'server_config.sii'), sii + '\r\n', 'utf8');
+      return;
+    }
+
+    if (game.configType === 'wreckfest') {
+      const cfg = [
+        `server_name=${srv.name}`,
+        `password=${srv.password || ''}`,
+        `max_players=${srv.maxPlayers}`,
+        `game_port=${srv.port}`,
+        `query_port=${srv.port + 1}`,
+        `steam_port=27015`,
+        'lan=0',
+        'clear_users=1',
+        'owner_disabled=0',
+        'track=speedway2_demolition_arena',
+        'gamemode=racing',
+        'laps=5',
+        'bots=4',
+      ].join('\r\n');
+      fs.writeFileSync(path.join(dir, 'server_config.cfg'), cfg + '\r\n', 'utf8');
+      return;
+    }
+
+    if (game.configType === 'arma3') {
+      const cfg = [
+        `hostname = "${srv.name}";`,
+        `password = "${srv.password || ''}";`,
+        `passwordAdmin = "${srv.password || 'admin1234'}";`,
+        `maxPlayers = ${srv.maxPlayers};`,
+        'persistent = 1;',
+        'BattlEye = 0;',
+        'verifySignatures = 0;',
+      ].join('\r\n');
+      fs.writeFileSync(path.join(dir, 'server.cfg'), cfg + '\r\n', 'utf8');
+      return;
+    }
+
+    if (game.configType === 'arma-reforger') {
+      const cfg = {
+        bindAddress: '0.0.0.0',
+        bindPort: srv.port,
+        publicAddress: '',
+        publicPort: srv.port,
+        a2s: { address: '0.0.0.0', port: 17777 },
+        game: {
+          name: srv.name,
+          password: srv.password || '',
+          passwordAdmin: srv.password || 'admin1234',
+          scenarioId: opts.scenario || '{ECC61978EDCC2B5A}Missions/23_Campaign.conf',
+          maxPlayers: srv.maxPlayers,
+          visible: true,
+          crossPlatform: true,
+          supportedPlatforms: ['PLATFORM_PC', 'PLATFORM_XBL', 'PLATFORM_PSN'],
+          mods: [],
+        },
+      };
+      fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(cfg, null, 2), 'utf8');
+      return;
+    }
+
+    if (game.configType === 'unturned') {
+      const cmdDir = path.join(dir, 'Servers', srv.id, 'Server');
+      fs.mkdirSync(cmdDir, { recursive: true });
+      const lines = [
+        `Name ${srv.name}`,
+        `Port ${srv.port}`,
+        `MaxPlayers ${srv.maxPlayers}`,
+        `Map ${opts.map || 'PEI'}`,
+        `Mode ${opts.mode || 'Normal'}`,
+        opts.pvp ? 'PvP' : 'PvE',
+        srv.password ? `Password ${srv.password}` : null,
+      ].filter(Boolean);
+      fs.writeFileSync(path.join(cmdDir, 'Commands.dat'), lines.join('\r\n') + '\r\n', 'utf8');
+      return;
+    }
+
+    if (game.configType === 'starbound') {
+      const storageDir = path.join(dir, 'storage');
+      fs.mkdirSync(storageDir, { recursive: true });
+      const cfgPath = path.join(storageDir, 'starbound_server.config');
+      let existing = {};
+      if (fs.existsSync(cfgPath)) {
+        try { existing = JSON.parse(fs.readFileSync(cfgPath, 'utf8').replace(/^\uFEFF/, '')); } catch {}
+      }
+      const next = {
+        ...existing,
+        serverName: srv.name,
+        gameServerPort: srv.port,
+        maxPlayers: srv.maxPlayers,
+        allowAnonymousConnections: !srv.password,
+      };
+      fs.writeFileSync(cfgPath, JSON.stringify(next, null, 2), 'utf8');
+      return;
+    }
+
+    if (game.configType === 'source' || game.configType === 'goldsrc') {
+      const modMap = {
+        'garrys-mod': 'garrysmod',
+        l4d2: 'left4dead2',
+        tf2: 'tf',
+        'cs-source': 'cstrike',
+        'dod-source': 'dod',
+        'hl2-dm': 'hl2mp',
+        'insurgency-2014': 'insurgency',
+        nmrih: 'nmrih',
+        'cs-16': 'cstrike',
+        'sven-coop': 'svencoop',
+      };
+      const modFolder = modMap[game.id] || 'cstrike';
+      const cfgDir = game.configType === 'goldsrc' ? path.join(dir, modFolder) : path.join(dir, modFolder, 'cfg');
       fs.mkdirSync(cfgDir, { recursive: true });
       const cfg = [
         `hostname "${srv.name}"`,
@@ -866,11 +1266,18 @@ class ServerManager extends EventEmitter {
     }
 
     const cwd = path.dirname(exe);
+    let command = exe;
     let args = [];
+    let env = null;
+    let finalCwd = cwd;
 
     switch (game.configType) {
       case 'valheim': {
-        const pwd = srv.password && srv.password.length >= 5 ? srv.password : 'potes123';
+        let pwd = srv.password && srv.password.length >= 5 ? srv.password : 'potes123';
+        // Valheim refuse de démarrer si le mot de passe est contenu dans le nom du serveur
+        if (srv.name.toLowerCase().includes(pwd.toLowerCase())) {
+          pwd = `${pwd}99`;
+        }
         args = [
           '-nographics',
           '-batchmode',
@@ -899,6 +1306,191 @@ class ServerManager extends EventEmitter {
         args = token ? ['-nogui', `-userToken=${token}`] : ['-nogui', '-offline'];
         break;
       }
+      case 'enshrouded':
+      case 'starbound':
+      case 'moria':
+      case 'barotrauma':
+      case 'assetto':
+      case 'acc':
+      case 'noargs-generic':
+        // Ces serveurs lisent uniquement leurs fichiers de config et plantent/ignorent -port
+        args = [];
+        break;
+      case 'necesse': {
+        const bundledJava = path.join(dir, 'jre', 'bin', 'java.exe');
+        const serverJar = path.join(dir, 'Server.jar');
+        if (fs.existsSync(serverJar)) {
+          command = fs.existsSync(bundledJava) ? bundledJava : await ensureJava();
+          finalCwd = dir;
+          args = [
+            `-Xmx${Math.max(1, srv.ramGb)}G`,
+            '-jar',
+            'Server.jar',
+            '-nogui',
+            '-localdir',
+            '-world',
+            'MondePotes',
+            '-port',
+            String(srv.port),
+            '-slots',
+            String(srv.maxPlayers),
+            ...(srv.password ? ['-password', srv.password] : []),
+          ];
+        } else {
+          args = ['-nogui', '-localdir', '-world', 'MondePotes', '-port', String(srv.port), '-slots', String(srv.maxPlayers)];
+        }
+        break;
+      }
+      case 'zomboid': {
+        const adminPwd = srv.password && srv.password.length >= 4 ? srv.password : 'admin1234';
+        args = [
+          '-cachedir',
+          path.join(dir, 'Zomboid'),
+          '-servername',
+          'SquadHost',
+          '-adminpassword',
+          adminPwd,
+        ];
+        break;
+      }
+      case 'dst':
+        args = [
+          '-persistent_storage_root',
+          path.join(dir, 'SaveData'),
+          '-cluster',
+          'Cluster_1',
+          '-shard',
+          'Master',
+        ];
+        break;
+      case 'abiotic':
+        args = [
+          '-log',
+          '-newconsole',
+          '-useperfthreads',
+          '-NoAsyncLoadingThread',
+          `-PORT=${srv.port}`,
+          `-QueryPort=${srv.port + 1}`,
+          `-MaxServerPlayers=${srv.maxPlayers}`,
+          `-SteamServerName=${srv.name}`,
+          '-WorldSaveName=MondePotes',
+          ...(srv.password ? [`-ServerPassword=${srv.password}`] : []),
+        ];
+        break;
+      case 'soulmask': {
+        const adminPwd = srv.password && srv.password.length >= 4 ? srv.password : 'admin1234';
+        args = [
+          opts.map || 'Level01_Main',
+          '-server',
+          '-log',
+          '-UTF8Output',
+          '-forcepassthrough',
+          '-MULTIHOME=0.0.0.0',
+          `-Port=${srv.port}`,
+          `-QueryPort=27015`,
+          '-EchoPort=18888',
+          `-SteamServerName=${srv.name}`,
+          `-MaxPlayers=${srv.maxPlayers}`,
+          `-adminpsw=${adminPwd}`,
+          ...(srv.password ? [`-PSW=${srv.password}`] : []),
+          opts.pvp ? '-pvp' : '-pve',
+        ];
+        break;
+      }
+      case 'conan':
+        args = [
+          opts.map || 'ConanSandbox',
+          '-log',
+          `-Port=${srv.port}`,
+          `-QueryPort=${srv.port + 1}`,
+          `-MaxPlayers=${srv.maxPlayers}`,
+        ];
+        break;
+      case 'the-forest':
+        args = [
+          '-batchmode',
+          '-nographics',
+          '-nosteamclient',
+          '-dedicated',
+          '-configfilepath',
+          path.join(dir, 'server.cfg'),
+        ];
+        break;
+      case 'sotf':
+        args = ['-userdatapath', path.join(dir, 'userdata')];
+        env = { SteamAppId: '1326470', SteamGameId: '1326470' };
+        break;
+      case 'icarus':
+        args = ['-Log', `-PORT=${srv.port}`, `-QueryPort=${srv.port + 1}`, `-SteamServerName=${srv.name}`];
+        break;
+      case 'smalland':
+        args = [
+          'SMALLAND?listen',
+          '-log',
+          `-PORT=${srv.port}`,
+          `-QueryPort=${srv.port + 1}`,
+          `-SERVERNAME=${srv.name}`,
+          ...(srv.password ? [`-PASSWORD=${srv.password}`] : []),
+        ];
+        break;
+      case 'dayz':
+        args = [
+          `-config=${path.join(dir, 'serverDZ.cfg')}`,
+          `-port=${srv.port}`,
+          `-profiles=${path.join(dir, 'profiles')}`,
+          '-dologs',
+          '-adminlog',
+          '-netlog',
+          '-freezecheck',
+        ];
+        break;
+      case 'space-engineers':
+        args = ['-console', '-path', path.join(dir, 'Instance'), '-ignorelastsession'];
+        break;
+      case 'astroneer':
+        args = ['-log'];
+        break;
+      case 'ets2':
+      case 'ats': {
+        const subName = game.configType === 'ets2' ? 'Euro Truck Simulator 2' : 'American Truck Simulator';
+        const pkgPath = path.join(dir, 'userdata', subName, 'server_packages.sii');
+        if (!fs.existsSync(pkgPath)) {
+          throw new Error(
+            `Fichier server_packages.sii manquant ! Ouvre ${game.name}, tape "export_server_packages" dans la console du jeu, puis copie server_packages.sii et server_packages.dat dans : ${path.dirname(pkgPath)}`
+          );
+        }
+        args = ['-nosingle', '-homedir', path.join(dir, 'userdata'), '-server', 'server_packages.sii', '-server_cfg', 'server_config.sii'];
+        break;
+      }
+      case 'kf2':
+        args = [
+          `${opts.map || 'KF-BurningParis'}?Difficulty=${opts.difficulty || '1'}?GameLength=${opts.gameLength || '1'}?MaxPlayers=${srv.maxPlayers}?Port=${srv.port}?QueryPort=27015${srv.password ? `?GamePassword=${srv.password}` : ''}`,
+        ];
+        break;
+      case 'wreckfest':
+        args = ['-s', `server_config=${path.join(dir, 'server_config.cfg')}`];
+        break;
+      case 'arma3':
+        args = [
+          `-port=${srv.port}`,
+          `-config=${path.join(dir, 'server.cfg')}`,
+          `-profiles=${path.join(dir, 'profiles')}`,
+          '-world=empty',
+        ];
+        break;
+      case 'arma-reforger':
+        args = [
+          '-config',
+          path.join(dir, 'config.json'),
+          '-profile',
+          path.join(dir, 'profile'),
+          '-maxFPS',
+          '60',
+        ];
+        break;
+      case 'tmodloader':
+        args = ['-server', '-config', path.join(dir, 'serverconfig.txt')];
+        break;
       case 'palworld':
         args = [`-port=${srv.port}`, `-players=${srv.maxPlayers}`, '-useperfthreads', '-NoAsyncLoadingThread', '-UseMultithreadForDS'];
         break;
@@ -937,8 +1529,9 @@ class ServerManager extends EventEmitter {
         break;
       case 'ark-se': {
         const activeMods = getActiveWorkshopIds(srv);
+        // SessionName est déjà écrit dans GameUserSettings.ini (évite de casser l'URL UE si le nom a des espaces !)
         args = [
-          `${opts.map || 'TheIsland'}?listen?SessionName=${srv.name}?Port=${srv.port}?QueryPort=27015?MaxPlayers=${srv.maxPlayers}${srv.password ? `?ServerPassword=${srv.password}` : ''}${activeMods.length ? `?GameModIds=${activeMods.join(',')}` : ''}`,
+          `${opts.map || 'TheIsland'}?listen?Port=${srv.port}?QueryPort=27015?MaxPlayers=${srv.maxPlayers}${srv.password ? `?ServerPassword=${srv.password}` : ''}${activeMods.length ? `?GameModIds=${activeMods.join(',')}` : ''}`,
           '-server',
           '-log',
         ];
@@ -947,7 +1540,7 @@ class ServerManager extends EventEmitter {
       case 'ark-sa': {
         const activeMods = getActiveWorkshopIds(srv);
         args = [
-          `${opts.map || 'TheIsland_WP'}?listen?SessionName=${srv.name}?Port=${srv.port}?MaxPlayers=${srv.maxPlayers}${srv.password ? `?ServerPassword=${srv.password}` : ''}`,
+          `${opts.map || 'TheIsland_WP'}?listen?Port=${srv.port}?MaxPlayers=${srv.maxPlayers}${srv.password ? `?ServerPassword=${srv.password}` : ''}`,
           '-WinLiveMaxPlayers=' + srv.maxPlayers,
           ...(opts.crossplay !== false ? ['-ServerPlatform=ALL'] : ['-ServerPlatform=PC']),
           ...(opts.battleye ? [] : ['-NoBattlEye']),
@@ -955,23 +1548,31 @@ class ServerManager extends EventEmitter {
         ];
         break;
       }
-      case 'source': {
-        const gameMod =
-          game.id === 'garrys-mod'
-            ? 'garrysmod'
-            : game.id === 'l4d2'
-            ? 'left4dead2'
-            : 'tf';
+      case 'source':
+      case 'goldsrc': {
+        const modMap = {
+          'garrys-mod': { mod: 'garrysmod', map: 'gm_flatgrass' },
+          l4d2: { mod: 'left4dead2', map: 'c1m1_hotel' },
+          tf2: { mod: 'tf', map: 'ctf_2fort' },
+          'cs-source': { mod: 'cstrike', map: 'de_dust2' },
+          'dod-source': { mod: 'dod', map: 'dod_avalanche' },
+          'hl2-dm': { mod: 'hl2mp', map: 'dm_lockdown' },
+          'insurgency-2014': { mod: 'insurgency', map: 'ministry' },
+          nmrih: { mod: 'nmrih', map: 'nmo_broadway' },
+          'cs-16': { mod: 'cstrike', map: 'de_dust2' },
+          'sven-coop': { mod: 'svencoop', map: '_server_start' },
+        };
+        const info = modMap[game.id] || { mod: 'cstrike', map: 'de_dust2' };
         args = [
           '-console',
           '-game',
-          gameMod,
+          info.mod,
           '-port',
           String(srv.port),
           '+maxplayers',
           String(srv.maxPlayers),
           '+map',
-          opts.map || (game.id === 'garrys-mod' ? 'gm_flatgrass' : game.id === 'l4d2' ? 'c1m1_hotel' : 'ctf_2fort'),
+          opts.map || info.map,
         ];
         if (game.id === 'garrys-mod' && opts.gamemode) {
           args.push('+gamemode', opts.gamemode);
@@ -1026,12 +1627,47 @@ class ServerManager extends EventEmitter {
       case '7dtd':
         args = ['-logfile', 'output_log.txt', '-quit', '-batchmode', '-nographics', '-dedicated', '-configfile=serverconfig.xml'];
         break;
+      case 'insurgency-sandstorm':
+        args = [`Oilfield?Scenario=Scenario_Refinery_Checkpoint_Security?MaxPlayers=${srv.maxPlayers}`, `-Port=${srv.port}`, `-QueryPort=${srv.port + 1}`, '-log'];
+        break;
+      case 'chivalry':
+        args = [`server`, `AOCFFA-Moor_p?steamsockets?Port=${srv.port}?QueryPort=${srv.port + 1}`, '-seekfreeloadingserver'];
+        break;
+      case 'rising-storm-2':
+        args = [`VNTE-CuChi?Port=${srv.port}?QueryPort=${srv.port + 1}?MaxPlayers=${srv.maxPlayers}`, '-log'];
+        break;
+      case 'subsistence':
+        args = ['server', `ColdMap1?steamsockets?Port=${srv.port}?QueryPort=${srv.port + 1}`];
+        break;
+      case 'empyrion':
+        args = ['-batchmode', '-nographics', '-dedicated', 'dedicated.yaml'];
+        break;
+      case 'avorion':
+        args = ['--galaxy-name', 'MondePotes', '--port', String(srv.port), '--max-players', String(srv.maxPlayers), '--server-name', srv.name];
+        break;
+      case 'stationeers':
+        args = ['-batchmode', '-nographics', '-loadworld=MondePotes', '-settings', 'StartLocalHost', 'true', 'ServerName', srv.name, 'ServerPort', String(srv.port), 'ServerMaxPlayers', String(srv.maxPlayers)];
+        break;
+      case 'hurtworld':
+        args = ['-batchmode', '-nographics', '-exec', `host ${srv.port};servername ${srv.name};maxplayers ${srv.maxPlayers}`];
+        break;
+      case 'holdfast':
+        args = ['-startserver', '-batchmode', '-nographics'];
+        break;
+      case 'unity-generic':
+        args = ['-batchmode', '-nographics'];
+        break;
+      case 'humanitz':
+      case 'nightingale':
+      case 'unreal-generic':
+        args = ['-log', `-Port=${srv.port}`, `-QueryPort=${srv.port + 1}`, `-MaxPlayers=${srv.maxPlayers}`];
+        break;
       default:
-        args = [`-port`, String(srv.port)];
+        args = [`-Port=${srv.port}`];
         break;
     }
 
-    return { command: exe, args, cwd };
+    return { command, args, cwd: finalCwd, env };
   }
 
   /**
@@ -1063,15 +1699,18 @@ class ServerManager extends EventEmitter {
     try {
       const spec = await this._buildLaunchSpec(srv, game);
       const isBatch = spec.command.toLowerCase().endsWith('.bat');
+      const spawnEnv = spec.env ? { ...process.env, ...spec.env } : process.env;
 
       const proc = isBatch
         ? spawn('cmd.exe', ['/c', spec.command, ...spec.args], {
             cwd: spec.cwd,
+            env: spawnEnv,
             windowsHide: true,
             stdio: ['pipe', 'pipe', 'pipe'],
           })
         : spawn(spec.command, spec.args, {
             cwd: spec.cwd,
+            env: spawnEnv,
             windowsHide: true,
             stdio: ['pipe', 'pipe', 'pipe'],
           });

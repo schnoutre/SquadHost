@@ -83,8 +83,9 @@ const EXTRA_NITRADO_VERYGAMES = [
     popular: true,
     beginnerFriendly: true,
     tags: ['Nitrado', 'VeryGames', 'Mods', 'Ultra facile'],
-    executableCandidates: ['start-tModLoaderServer.bat', 'tModLoaderServer.exe'],
+    executableCandidates: ['tModLoaderServer.exe', 'start-tModLoaderServer.bat'],
     joinInstructions: 'Ouvre tModLoader → Multijoueur → Rejoindre par IP → colle l’adresse et le port 7777 !',
+    configType: 'tmodloader',
     stopCommand: 'exit',
   }),
   makeSteamGame({
@@ -103,6 +104,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🏯',
     tags: ['Nitrado', 'VeryGames', 'Voxel Coop'],
     executableCandidates: ['colonyserver.exe'],
+    configType: 'unity-generic',
   }),
   makeSteamGame({
     id: 'pixark',
@@ -120,6 +122,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🦕',
     tags: ['Nitrado', 'VeryGames', 'Dinosaures', 'Voxel'],
     executableCandidates: ['ShooterGame/Binaries/Win64/PixARKServer.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'wurm-unlimited',
@@ -138,6 +141,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     beginnerFriendly: false,
     tags: ['Nitrado', 'VeryGames', 'Médiéval'],
     executableCandidates: ['WurmServerLauncher.exe'],
+    configType: 'noargs-generic',
   }),
   makeSteamGame({
     id: 'saleblazers',
@@ -154,6 +158,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🏪',
     tags: ['Nitrado', 'VeryGames', 'Coop Fun'],
     executableCandidates: ['Saleblazers.exe'],
+    configType: 'unity-generic',
   }),
 
   // === SURVIE & AVENTURE ===
@@ -175,6 +180,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     beginnerFriendly: false,
     tags: ['Nitrado', 'VeryGames', 'Survie Réaliste'],
     executableCandidates: ['SCUM/Binaries/Win64/SCUMServer.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'the-isle',
@@ -192,6 +198,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     popular: true,
     tags: ['Nitrado', 'VeryGames', 'Dinosaures'],
     executableCandidates: ['TheIsleServer.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'aska',
@@ -210,6 +217,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     popular: true,
     tags: ['Nitrado', 'VeryGames', 'Vikings'],
     executableCandidates: ['AskaServer.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'vein',
@@ -227,6 +235,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🧟',
     tags: ['Nitrado', 'VeryGames', 'Zombies'],
     executableCandidates: ['VeinServer.exe', 'Vein/Binaries/Win64/VeinServer-Win64-Shipping.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'sunkenland',
@@ -244,6 +253,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     popular: true,
     tags: ['Nitrado', 'VeryGames', 'Océan Coop'],
     executableCandidates: ['Sunkenland-DedicatedServer.exe'],
+    configType: 'unity-generic',
   }),
   makeSteamGame({
     id: 'craftopia',
@@ -260,6 +270,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '✨',
     tags: ['Nitrado', 'VeryGames', 'Anime Coop'],
     executableCandidates: ['Craftopia.exe'],
+    configType: 'unity-generic',
   }),
   makeSteamGame({
     id: 'the-front',
@@ -277,6 +288,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🪖',
     tags: ['Nitrado', 'VeryGames', 'Militaire'],
     executableCandidates: ['ProjectWar/Binaries/Win64/TheFrontServer.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'deadside',
@@ -293,6 +305,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🔫',
     tags: ['Nitrado', 'VeryGames', 'Survie FPS'],
     executableCandidates: ['DeadsideServer.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'myth-of-empires',
@@ -310,6 +323,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     beginnerFriendly: false,
     tags: ['Nitrado', 'VeryGames', 'Guerre Antique'],
     executableCandidates: ['MOE/Binaries/Win64/MOEServer.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'atlas',
@@ -327,6 +341,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     beginnerFriendly: false,
     tags: ['Nitrado', 'VeryGames', 'Pirates'],
     executableCandidates: ['ShooterGame/Binaries/Win64/ShooterGameServer.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'last-oasis',
@@ -344,6 +359,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     beginnerFriendly: false,
     tags: ['Nitrado', 'VeryGames', 'Désert'],
     executableCandidates: ['Mist/Binaries/Win64/MistServer-Win64-Shipping.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'hurtworld',
@@ -361,6 +377,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🏜️',
     tags: ['Nitrado', 'VeryGames', 'Survie'],
     executableCandidates: ['Hurtworld.exe'],
+    configType: 'hurtworld',
   }),
   makeSteamGame({
     id: 'miscreated',
@@ -377,6 +394,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '☢️',
     tags: ['Nitrado', 'VeryGames', 'Post-Apo'],
     executableCandidates: ['Bin64_dedicated/MiscreatedServer.exe'],
+    configType: 'noargs-generic',
   }),
   makeSteamGame({
     id: 'subsistence',
@@ -394,6 +412,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🐻',
     tags: ['Nitrado', 'VeryGames', 'Survie Nature'],
     executableCandidates: ['Binaries/Win64/UDK.exe'],
+    configType: 'subsistence',
   }),
   makeSteamGame({
     id: 'citadel-forged-with-fire',
@@ -411,6 +430,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🧙',
     tags: ['Nitrado', 'VeryGames', 'Magie & Dragons'],
     executableCandidates: ['Citadel/Binaries/Win64/CitadelServer-Win64-Shipping.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'dark-and-light',
@@ -428,6 +448,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     beginnerFriendly: false,
     tags: ['Nitrado', 'VeryGames', 'Fantasy'],
     executableCandidates: ['DNL/Binaries/Win64/DNLServer.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'reign-of-kings',
@@ -444,6 +465,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '👑',
     tags: ['Nitrado', 'VeryGames', 'Médiéval'],
     executableCandidates: ['ROK.exe'],
+    configType: 'unity-generic',
   }),
   makeSteamGame({
     id: 'outlaws-old-west',
@@ -460,6 +482,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🤠',
     tags: ['Nitrado', 'VeryGames', 'Western'],
     executableCandidates: ['Outlaws/Binaries/Win64/OutlawsServer.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'frozen-flame',
@@ -476,6 +499,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '❄️',
     tags: ['Nitrado', 'VeryGames', 'RPG Coop'],
     executableCandidates: ['FrozenFlame/Binaries/Win64/FrozenFlameServer-Win64-Shipping.exe'],
+    configType: 'unreal-generic',
   }),
 
   // === SIMULATION, ESPACE & COURSE ===
@@ -496,6 +520,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     popular: true,
     tags: ['Nitrado', 'VeryGames', 'Espace'],
     executableCandidates: ['DedicatedServer/EmpyrionDedicated.exe'],
+    configType: 'empyrion',
   }),
   makeSteamGame({
     id: 'avorion',
@@ -513,6 +538,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🌌',
     tags: ['Nitrado', 'VeryGames', 'Espace'],
     executableCandidates: ['bin/AvorionServer.exe'],
+    configType: 'avorion',
   }),
   makeSteamGame({
     id: 'stationeers',
@@ -529,6 +555,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🛰️',
     tags: ['Nitrado', 'VeryGames', 'Ingénierie'],
     executableCandidates: ['rocketstation_DedicatedServer.exe'],
+    configType: 'stationeers',
   }),
   makeSteamGame({
     id: 'stormworks',
@@ -546,6 +573,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     popular: true,
     tags: ['Nitrado', 'VeryGames', 'Véhicules Coop'],
     executableCandidates: ['server64.exe', 'server.exe'],
+    configType: 'noargs-generic',
   }),
   makeSteamGame({
     id: 'ats',
@@ -567,6 +595,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     tags: ['Nitrado', 'VeryGames', 'Convoi'],
     executableCandidates: ['bin/win_x64/amtrucks_server.exe'],
     joinInstructions: 'Dans ATS → Convois → cherche le nom de ton serveur et entre le mot de passe !',
+    configType: 'ats',
   }),
   makeSteamGame({
     id: 'acc',
@@ -586,6 +615,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     popular: true,
     tags: ['Nitrado', 'VeryGames', 'Simracing'],
     executableCandidates: ['server/accServer.exe'],
+    configType: 'acc',
   }),
   makeSteamGame({
     id: 'rfactor-2',
@@ -604,6 +634,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     beginnerFriendly: false,
     tags: ['Nitrado', 'VeryGames', 'Simracing'],
     executableCandidates: ['Bin64/rFactor2 Dedicated.exe'],
+    configType: 'noargs-generic',
   }),
   makeSteamGame({
     id: 'automobilista-2',
@@ -621,6 +652,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🏎️',
     tags: ['Nitrado', 'VeryGames', 'Simracing'],
     executableCandidates: ['DedicatedServerCmd.exe'],
+    configType: 'noargs-generic',
   }),
 
   // === FPS, ACTION & CLASSIQUES VALVE ===
@@ -640,6 +672,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     popular: true,
     tags: ['Nitrado', 'VeryGames', 'Tactique', 'Crossplay'],
     executableCandidates: ['ArmaReforgerServer.exe'],
+    configType: 'arma-reforger',
   }),
   makeSteamGame({
     id: 'squad',
@@ -659,6 +692,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     beginnerFriendly: false,
     tags: ['Nitrado', 'VeryGames', 'Tactique'],
     executableCandidates: ['SquadGameServer.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'insurgency-sandstorm',
@@ -677,6 +711,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     popular: true,
     tags: ['Nitrado', 'VeryGames', 'Coop Tactique'],
     executableCandidates: ['Insurgency/Binaries/Win64/InsurgencyServer-Win64-Shipping.exe'],
+    configType: 'insurgency-sandstorm',
   }),
   makeSteamGame({
     id: 'insurgency-2014',
@@ -694,6 +729,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🔫',
     tags: ['Nitrado', 'VeryGames', 'Léger'],
     executableCandidates: ['srcds.exe'],
+    configType: 'source',
     stopCommand: 'quit',
   }),
   makeSteamGame({
@@ -712,6 +748,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '⚔️',
     tags: ['Nitrado', 'VeryGames', 'Médiéval'],
     executableCandidates: ['Mordhau/Binaries/Win64/MordhauServer-Win64-Shipping.exe'],
+    configType: 'unreal-generic',
   }),
   makeSteamGame({
     id: 'chivalry',
@@ -728,24 +765,26 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🛡️',
     tags: ['Nitrado', 'VeryGames', 'Médiéval'],
     executableCandidates: ['Binaries/Win64/UDK.exe'],
+    configType: 'chivalry',
   }),
   makeSteamGame({
     id: 'bannerlord',
     name: 'Mount & Blade II: Bannerlord',
-    shortDesc: 'Batailles médiévales et sièges personnalisés entre potes (compte Steam requis).',
+    shortDesc: 'Batailles médiévales et sièges personnalisés entre potes.',
     category: 'FPS & Action',
     steamClientAppId: 261550,
     steamServerAppId: 1863440,
     defaultPort: 7210,
-    requiresSteamLogin: true,
+    requiresSteamLogin: false,
     beginnerFriendly: false,
     ramMinGb: 4,
     ramRecGb: 8,
     diskGb: 15,
     accent: '#ca8a04',
     emoji: '🐎',
-    tags: ['Nitrado', 'VeryGames', 'Compte Steam requis'],
+    tags: ['Nitrado', 'VeryGames', 'Médiéval'],
     executableCandidates: ['bin/Win64_Shipping_Server/DedicatedCustomServer.Starter.exe'],
+    configType: 'noargs-generic',
   }),
   makeSteamGame({
     id: 'holdfast',
@@ -762,22 +801,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🎺',
     tags: ['Nitrado', 'VeryGames', 'Fun'],
     executableCandidates: ['Holdfast NaW.exe'],
-  }),
-  makeSteamGame({
-    id: 'pavlov-vr',
-    name: 'Pavlov VR',
-    shortDesc: 'Le Counter-Strike en réalité virtuelle : TTT, Zombies et matchs privés entre potes VR !',
-    category: 'FPS & Action',
-    steamClientAppId: 555160,
-    steamServerAppId: 622970,
-    defaultPort: 7777,
-    ramMinGb: 4,
-    ramRecGb: 6,
-    diskGb: 10,
-    accent: '#8b5cf6',
-    emoji: '🥽',
-    tags: ['Nitrado', 'VeryGames', 'VR'],
-    executableCandidates: ['PavlovServer.exe'],
+    configType: 'holdfast',
   }),
   makeSteamGame({
     id: 'rising-storm-2',
@@ -794,6 +818,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🚁',
     tags: ['Nitrado', 'VeryGames', 'FPS'],
     executableCandidates: ['Binaries/Win64/VNGame.exe'],
+    configType: 'rising-storm-2',
   }),
   makeSteamGame({
     id: 'cs-source',
@@ -812,6 +837,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     popular: true,
     tags: ['Nitrado', 'VeryGames', 'Classique', 'Léger'],
     executableCandidates: ['srcds.exe'],
+    configType: 'source',
     stopCommand: 'quit',
   }),
   makeSteamGame({
@@ -830,6 +856,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🕹️',
     tags: ['Nitrado', 'VeryGames', 'Rétro', 'Ultra léger'],
     executableCandidates: ['hlds.exe'],
+    configType: 'goldsrc',
     stopCommand: 'quit',
   }),
   makeSteamGame({
@@ -848,6 +875,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🎖️',
     tags: ['Nitrado', 'VeryGames', 'Classique'],
     executableCandidates: ['srcds.exe'],
+    configType: 'source',
     stopCommand: 'quit',
   }),
   makeSteamGame({
@@ -866,23 +894,8 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🧲',
     tags: ['Nitrado', 'VeryGames', 'Fun', 'Léger'],
     executableCandidates: ['srcds.exe'],
+    configType: 'source',
     stopCommand: 'quit',
-  }),
-  makeSteamGame({
-    id: 'quake-live',
-    name: 'Quake Live',
-    shortDesc: 'Fast-FPS arène ultra nerveux : duels 1v1, InstaGib et Clan Arena sans lag !',
-    category: 'FPS & Action',
-    steamClientAppId: 282440,
-    steamServerAppId: 349090,
-    defaultPort: 27960,
-    ramMinGb: 1,
-    ramRecGb: 2,
-    diskGb: 2,
-    accent: '#dc2626',
-    emoji: '⚡',
-    tags: ['Nitrado', 'VeryGames', 'Fast-FPS'],
-    executableCandidates: ['qzeroded.exe'],
   }),
   makeSteamGame({
     id: 'nmrih',
@@ -900,6 +913,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '🧟',
     tags: ['Nitrado', 'VeryGames', 'Jeu Gratuit', 'Coop'],
     executableCandidates: ['srcds.exe'],
+    configType: 'source',
     stopCommand: 'quit',
   }),
   makeSteamGame({
@@ -918,6 +932,7 @@ const EXTRA_NITRADO_VERYGAMES = [
     emoji: '👾',
     tags: ['Nitrado', 'VeryGames', 'Jeu Gratuit', 'Coop'],
     executableCandidates: ['SvenDS.exe'],
+    configType: 'goldsrc',
     stopCommand: 'quit',
   }),
 ];
