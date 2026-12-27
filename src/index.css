@@ -2,6 +2,63 @@
 @tailwind components;
 @tailwind utilities;
 
+:root,
+:root[data-theme='indigo'] {
+  --bg-950: 11 14 23;
+  --bg-900: 17 22 37;
+  --bg-850: 22 28 47;
+  --bg-800: 29 37 61;
+  --bg-700: 39 50 82;
+  --brand-300: 165 180 252;
+  --brand-400: 129 140 248;
+  --brand-500: 99 102 241;
+  --brand-600: 79 70 229;
+}
+
+:root[data-theme='emerald'] {
+  --bg-950: 7 19 16;
+  --bg-900: 11 29 24;
+  --bg-850: 15 38 31;
+  --bg-800: 21 52 42;
+  --bg-700: 31 74 59;
+  --brand-300: 110 231 183;
+  --brand-400: 52 211 153;
+  --brand-500: 16 185 129;
+  --brand-600: 5 150 105;
+}
+
+:root[data-theme='obsidian'] {
+  --bg-950: 5 5 8;
+  --bg-900: 12 13 18;
+  --bg-850: 18 20 27;
+  --bg-800: 26 29 39;
+  --bg-700: 40 44 58;
+  --brand-300: 125 211 252;
+  --brand-400: 56 189 248;
+  --brand-500: 14 165 233;
+  --brand-600: 2 132 199;
+}
+
+:root[data-theme='sunset'] {
+  --bg-950: 20 11 18;
+  --bg-900: 31 17 28;
+  --bg-850: 42 23 37;
+  --bg-800: 56 31 49;
+  --bg-700: 78 43 68;
+  --brand-300: 253 186 116;
+  --brand-400: 251 146 60;
+  --brand-500: 249 115 22;
+  --brand-600: 234 88 12;
+}
+
+:root[data-font-size='large'] {
+  font-size: 17px;
+}
+
+:root[data-font-size='normal'] {
+  font-size: 16px;
+}
+
 @layer base {
   * {
     box-sizing: border-box;
@@ -12,14 +69,14 @@
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #0b0e17;
+    background: rgb(var(--bg-950));
   }
   ::-webkit-scrollbar-thumb {
-    background: #273252;
+    background: rgb(var(--bg-700));
     border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3b4b7a;
+    background: rgb(var(--brand-500));
   }
 }
 

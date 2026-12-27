@@ -1,4 +1,5 @@
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
@@ -32,6 +33,8 @@ class ServerManager extends EventEmitter {
     this.processes = new Map(); // serverId -> ChildProcess
     this.autoBackupTimers = new Map(); // serverId -> Interval
     this.idleCheckTimers = new Map(); // serverId -> Interval
+    this.scheduledRestartTimers = new Map(); // serverId -> Interval
+    this.crashHistory = new Map(); // serverId -> timestamps[]
     this.runtimeState = new Map();
     this._initRuntimeStates();
   }
@@ -137,6 +140,13 @@ class ServerManager extends EventEmitter {
     return this._getState(serverId).logs;
   }
 
+  clearServerLogs(serverId) {
+    const st = this._getState(serverId);
+    st.logs = [];
+    this._emitState(serverId);
+    return true;
+  }
+
   /**
    * Crée un nouveau serveur et lance son installation automatique
    */
@@ -144,25 +154,39 @@ class ServerManager extends EventEmitter {
     const game = getGameById(payload.gameId);
     if (!game) throw new Error('Jeu introuvable dans le catalogue.');
 
+    const appSettings = this.getSettings() || {};
     const id = `${game.id}-${crypto.randomBytes(3).toString('hex')}`;
-    const installDir = path.join(getServersDir(), id);
+    const installDir = path.join(getServersDir(appSettings.serversDirOverride), id);
     fs.mkdirSync(installDir, { recursive: true });
 
     const maxPlayers = Math.max(
       2,
-      Math.min(game.maxPlayersLimit || 10, Number(payload.maxPlayers) || game.maxPlayersDefault || 8)
+      Math.min(
+        game.maxPlayersLimit || 10,
+        Number(payload.maxPlayers) || appSettings.defaultMaxPlayers || game.maxPlayersDefault || 8
+      )
     );
 
     const server = {
       id,
       gameId: game.id,
       name: (payload.name || `Serveur ${game.name}`).trim().slice(0, 48),
+      description: (payload.description || `Serveur privé entre potes (SquadHost)`).trim().slice(0, 140),
       password: (payload.password || '').trim(),
+      adminPassword: (payload.adminPassword || '').trim(),
       port: Number(payload.port) || game.defaultPort,
       maxPlayers,
-      ramGb: Math.max(1, Math.min(32, Number(payload.ramGb) || game.ramRecGb || 4)),
+      ramGb: Math.max(1, Math.min(32, Number(payload.ramGb) || appSettings.defaultRamGb || game.ramRecGb || 4)),
       engine: payload.engine || (game.engines ? game.engines[0].id : 'default'),
       allowClone: Boolean(payload.allowClone),
+      autoStart: Boolean(payload.autoStart),
+      autoRestartOnCrash: payload.autoRestartOnCrash !== false,
+      autoUpdateOnStart: Boolean(payload.autoUpdateOnStart),
+      scheduledRestartHours: Number(payload.scheduledRestartHours ?? 0),
+      cpuPriority: payload.cpuPriority || appSettings.defaultCpuPriority || 'normal',
+      customArgs: String(payload.customArgs || '').trim(),
+      customEnv: String(payload.customEnv || '').trim(),
+      maxBackups: Number(payload.maxBackups ?? appSettings.maxBackupsPerServer ?? 15),
       autoBackupMinutes: Number(payload.autoBackupMinutes ?? 60),
       backupOnStop: payload.backupOnStop !== false,
       idleStopMinutes: Number(payload.idleStopMinutes ?? 0),
@@ -208,7 +232,20 @@ class ServerManager extends EventEmitter {
     const st = this._getState(serverId);
 
     // Options modifiables à chaud (même serveur en ligne)
-    const liveKeys = new Set(['allowClone', 'autoBackupMinutes', 'backupOnStop', 'idleStopMinutes', 'whitelistEnabled', 'whitelistPlayers']);
+    const liveKeys = new Set([
+      'allowClone',
+      'autoBackupMinutes',
+      'backupOnStop',
+      'idleStopMinutes',
+      'whitelistEnabled',
+      'whitelistPlayers',
+      'autoStart',
+      'autoRestartOnCrash',
+      'autoUpdateOnStart',
+      'scheduledRestartHours',
+      'cpuPriority',
+      'maxBackups',
+    ]);
     const keys = Object.keys(updates || {});
     const onlyLiveKeys = keys.length > 0 && keys.every((k) => liveKeys.has(k));
     if (!onlyLiveKeys && (st.status === 'running' || st.status === 'starting')) {
@@ -216,11 +253,25 @@ class ServerManager extends EventEmitter {
     }
 
     if (typeof updates.name === 'string' && updates.name.trim()) srv.name = updates.name.trim().slice(0, 48);
+    if (typeof updates.description === 'string') srv.description = updates.description.trim().slice(0, 140);
     if (typeof updates.password === 'string') srv.password = updates.password.trim();
-    if (updates.port) srv.port = Number(updates.port);
-    if (updates.maxPlayers) srv.maxPlayers = Math.max(2, Math.min(10, Number(updates.maxPlayers)));
-    if (updates.ramGb) srv.ramGb = Math.max(1, Math.min(32, Number(updates.ramGb)));
+    if (typeof updates.adminPassword === 'string') srv.adminPassword = updates.adminPassword.trim();
+    if (updates.port) srv.port = Math.max(1024, Math.min(65535, Number(updates.port)));
+    if (updates.maxPlayers) srv.maxPlayers = Math.max(2, Math.min(100, Number(updates.maxPlayers)));
+    if (updates.ramGb) srv.ramGb = Math.max(1, Math.min(64, Number(updates.ramGb)));
     if (typeof updates.allowClone === 'boolean') srv.allowClone = updates.allowClone;
+    if (typeof updates.autoStart === 'boolean') srv.autoStart = updates.autoStart;
+    if (typeof updates.autoRestartOnCrash === 'boolean') srv.autoRestartOnCrash = updates.autoRestartOnCrash;
+    if (typeof updates.autoUpdateOnStart === 'boolean') srv.autoUpdateOnStart = updates.autoUpdateOnStart;
+    if (updates.scheduledRestartHours !== undefined) srv.scheduledRestartHours = Number(updates.scheduledRestartHours) || 0;
+    if (typeof updates.cpuPriority === 'string') {
+      srv.cpuPriority = updates.cpuPriority;
+      const proc = this.processes.get(serverId);
+      if (proc?.pid) this._applyCpuPriority(proc.pid, srv.cpuPriority);
+    }
+    if (typeof updates.customArgs === 'string') srv.customArgs = updates.customArgs.trim();
+    if (typeof updates.customEnv === 'string') srv.customEnv = updates.customEnv.trim();
+    if (updates.maxBackups !== undefined) srv.maxBackups = Math.max(1, Math.min(100, Number(updates.maxBackups) || 15));
     if (updates.autoBackupMinutes !== undefined) srv.autoBackupMinutes = Number(updates.autoBackupMinutes) || 0;
     if (typeof updates.backupOnStop === 'boolean') srv.backupOnStop = updates.backupOnStop;
     if (updates.idleStopMinutes !== undefined) srv.idleStopMinutes = Number(updates.idleStopMinutes) || 0;
@@ -486,11 +537,13 @@ class ServerManager extends EventEmitter {
 
     if (game.configType === 'minecraft-java') {
       fs.writeFileSync(path.join(dir, 'eula.txt'), 'eula=true\n', 'utf8');
+      const motdText = srv.description ? `${srv.name} — ${srv.description}` : `${srv.name} — Heberge avec SquadHost`;
       const props = [
-        `motd=${srv.name} — Heberge avec SquadHost`,
+        `motd=${motdText}`,
         `server-port=${srv.port}`,
         `max-players=${srv.maxPlayers}`,
         `gamemode=${opts.gamemode || 'survival'}`,
+        `force-gamemode=${opts.forceGamemode ? 'true' : 'false'}`,
         `difficulty=${opts.difficulty || 'normal'}`,
         `level-type=${opts.levelType || 'minecraft:normal'}`,
         `pvp=${opts.pvp === false ? 'false' : 'true'}`,
@@ -502,10 +555,11 @@ class ServerManager extends EventEmitter {
         `hardcore=${opts.hardcore ? 'true' : 'false'}`,
         `online-mode=${opts.cracked ? 'false' : 'true'}`,
         `level-seed=${opts.seed || ''}`,
-        `enable-command-block=true`,
+        `enable-command-block=${opts.commandBlocks === false ? 'false' : 'true'}`,
         `view-distance=${opts.viewDistance || '10'}`,
-        `simulation-distance=8`,
+        `simulation-distance=${opts.simulationDistance || '8'}`,
         `spawn-protection=${opts.spawnProtection ?? '0'}`,
+        `max-tick-time=${opts.maxTickTime ?? '60000'}`,
         `white-list=${srv.whitelistEnabled ? 'true' : 'false'}`,
         `enforce-whitelist=${srv.whitelistEnabled ? 'true' : 'false'}`,
       ].join('\n');
@@ -607,26 +661,34 @@ class ServerManager extends EventEmitter {
       // 1. Network.eco
       const net = readEcoJson('Network');
       net.Name = srv.name;
+      net.DetailedDescription = srv.description || net.DetailedDescription || 'Serveur privé entre potes (SquadHost)';
       net.Password = srv.password || '';
       net.GameServerPort = srv.port;
       net.WebServerPort = srv.port + 1;
       net.DefaultSlots = srv.maxPlayers;
-      net.PublicServer = false;
+      net.PublicServer = Boolean(opts.publicServer);
+      if (srv.adminPassword) net.RconPassword = srv.adminPassword;
+      if (opts.discordAddress) net.DiscordAddress = opts.discordAddress;
       net.UPnPEnabled = true;
       fs.writeFileSync(path.join(cfgDir, 'Network.eco'), JSON.stringify(net, null, 2), 'utf8');
 
-      // 2. Difficulty.eco (récolte/pousse, craft, XP, piles, poids, météorite, fatigue, animaux)
+      // 2. Difficulty.eco (récolte/pousse, craft, XP, piles, poids, météorite, fatigue, animaux, simulation)
       const diff = readEcoJson('Difficulty');
       diff.GameSettings = diff.GameSettings || {};
       diff.GameSettings.DesiredNumberOfPlayers = srv.maxPlayers;
       diff.GameSettings.CollaborationLevel = opts.collaboration || 'LowCollaboration';
       diff.GameSettings.GameSpeed = opts.gameSpeed || 'Normal';
+      diff.GameSettings.SimulationLevel = opts.simulationLevel || 'Normal';
+      diff.GameSettings.StructuralIntegrityPreset = opts.structuralIntegrity || 'Normal';
+      diff.GameSettings.HoursPlayedPerDay = Number(opts.hoursPlayedPerDay ?? 3.0);
       diff.GameSettings.HasMeteor = opts.hasMeteor !== false;
       diff.GameSettings.ExhaustionEnabled = Boolean(opts.exhaustion);
       const animalMap = { NoAttack: 'None', Aggressive: 'AttackNormally' };
       const validAnimals = new Set(['None', 'DefensiveOnly', 'AttackNormally']);
       const rawAnimal = animalMap[opts.animals] || opts.animals || 'AttackNormally';
       diff.GameSettings.AnimalBehavior = validAnimals.has(rawAnimal) ? rawAnimal : 'AttackNormally';
+      if (opts.endgameCraftCost) diff.EndgameCraftCost = opts.endgameCraftCost;
+      if (opts.skillbookCraftCost) diff.SkillbookCraftCost = opts.skillbookCraftCost;
       diff.GameSettings.AdvancedGameSettings = diff.GameSettings.AdvancedGameSettings || {};
       const adv = diff.GameSettings.AdvancedGameSettings;
       adv.MeteorImpactInDays = Number(opts.meteorDays ?? 30);
@@ -636,6 +698,7 @@ class ServerManager extends EventEmitter {
       adv.SkillCostMultiplier = Number(opts.skillCost ?? 1.0);
       adv.StackSizeMultiplier = Number(opts.stackSize ?? 1.0);
       adv.WeightMultiplier = Number(opts.weightMult ?? 1.0);
+      if (opts.allowDeepOceanBuilding !== undefined) adv.AllowDeepOceanBuilding = Boolean(opts.allowDeepOceanBuilding);
       fs.writeFileSync(path.join(cfgDir, 'Difficulty.eco'), JSON.stringify(diff, null, 2), 'utf8');
 
       // 3. WorldGenerator.eco (taille du monde — conserve intégralement HeightmapModule & biomes du template)
@@ -664,10 +727,18 @@ class ServerManager extends EventEmitter {
       const eggHours = Number(opts.eggHatchHours ?? 2).toFixed(6);
       const baseWorkers = Number(opts.baseWorkers || 15);
       const staminaRate = Number(opts.staminaRate || 1).toFixed(6);
+      const daySpeed = Number(opts.dayTimeSpeed || 1).toFixed(6);
+      const nightSpeed = Number(opts.nightTimeSpeed || 1).toFixed(6);
+      const palSpawn = Number(opts.palSpawnNumRate || 1).toFixed(6);
+      const dmgFromPlayer = Number(opts.damageFromPlayer || 1).toFixed(6);
+      const dmgToPlayer = Number(opts.damageToPlayer || 1).toFixed(6);
+      const structDecay = Number(opts.structureDecay ?? 1).toFixed(6);
+      const guildMax = Number(opts.guildPlayerMax || 20);
       const raids = opts.raids === false ? 'False' : 'True';
       const pvp = opts.pvp ? 'True' : 'False';
       const deathPenalty = opts.deathPenalty || 'Item';
-      const ini = `[/Script/Pal.PalGameWorldSettings]\nOptionSettings=(Difficulty=None,ExpRate=${expRate},CollectionDropRate=${harvestRate},PalCaptureRate=${captureRate},WorkSpeedRate=${workSpeed},PalEggDefaultHatchingTime=${eggHours},BaseCampWorkerMaxNum=${baseWorkers},PlayerStaminaDecreaceRate=${staminaRate},PlayerStomachDecreaceRate=${staminaRate},bEnableInvaderEnemy=${raids},bEnablePlayerToPlayerDamage=${pvp},DeathPenalty=${deathPenalty},ServerPlayerMaxNum=${srv.maxPlayers},ServerName="${srv.name}",ServerDescription="Serveur SquadHost entre potes",ServerPassword="${srv.password || ''}",PublicPort=${srv.port},RCONEnabled=False)\n`;
+      const desc = (srv.description || 'Serveur SquadHost entre potes').replace(/"/g, '');
+      const ini = `[/Script/Pal.PalGameWorldSettings]\nOptionSettings=(Difficulty=None,DayTimeSpeedRate=${daySpeed},NightTimeSpeedRate=${nightSpeed},ExpRate=${expRate},PalCaptureRate=${captureRate},PalSpawnNumRate=${palSpawn},PalDamageRateAttack=1.000000,PalDamageRateDefense=1.000000,PlayerDamageRateAttack=${dmgFromPlayer},PlayerDamageRateDefense=${dmgToPlayer},PlayerStomachDecreaceRate=${staminaRate},PlayerStaminaDecreaceRate=${staminaRate},CollectionDropRate=${harvestRate},WorkSpeedRate=${workSpeed},PalEggDefaultHatchingTime=${eggHours},BaseCampWorkerMaxNum=${baseWorkers},BuildObjectDeteriorationDamageRate=${structDecay},GuildPlayerMaxNum=${guildMax},bEnableInvaderEnemy=${raids},bEnablePlayerToPlayerDamage=${pvp},DeathPenalty=${deathPenalty},ServerPlayerMaxNum=${srv.maxPlayers},ServerName="${srv.name}",ServerDescription="${desc}",AdminPassword="${srv.adminPassword || ''}",ServerPassword="${srv.password || ''}",PublicPort=${srv.port},RCONEnabled=False)\n`;
       fs.writeFileSync(path.join(cfgDir, 'PalWorldSettings.ini'), ini, 'utf8');
       return;
     }
@@ -677,7 +748,7 @@ class ServerManager extends EventEmitter {
       fs.mkdirSync(cfgDir, { recursive: true });
       const settings = {
         Name: srv.name,
-        Description: 'Serveur privé entre potes (SquadHost)',
+        Description: srv.description || 'Serveur privé entre potes (SquadHost)',
         Port: srv.port,
         QueryPort: srv.port + 1,
         MaxConnectedUsers: srv.maxPlayers,
@@ -695,10 +766,16 @@ class ServerManager extends EventEmitter {
       );
       const gameSettings = {
         GameModeType: opts.mode === 'StandardPvP' ? 'PvP' : 'PvE',
+        ClanSize: Number(opts.clanSize || 4),
         TeleportBoundItems: opts.teleportBound === false,
         InventoryStacksModifier: Number(opts.stackMult || 1),
         DropTableModifier_General: Number(opts.lootMult || 1),
         MaterialYieldModifier_Global: Number(opts.lootMult || 1),
+        BloodDrainModifier: Number(opts.bloodDrainMult ?? 1),
+        SunDamageModifier: Number(opts.sunDamageMult ?? 1),
+        CraftRateModifier: Number(opts.craftSpeedMult ?? 1),
+        RefinementRateModifier: Number(opts.refineSpeedMult ?? 1),
+        CastleLimit: Number(opts.castleHeartLimit || 2),
       };
       fs.writeFileSync(
         path.join(cfgDir, 'ServerGameSettings.json'),
@@ -714,13 +791,21 @@ class ServerManager extends EventEmitter {
       const gus = [
         '[ServerSettings]',
         `ServerPassword=${srv.password || ''}`,
+        `ServerAdminPassword=${srv.adminPassword || srv.password || 'admin1234'}`,
         `HarvestAmountMultiplier=${opts.harvestMult || 2}`,
         `TamingSpeedMultiplier=${opts.tamingMult || 3}`,
         `XPMultiplier=${opts.xpMult || 2}`,
         `DifficultyOffset=1.0`,
         `OverrideOfficialDifficulty=${opts.difficultyOffset || 5.0}`,
+        `DayCycleSpeedScale=${opts.dayCycleSpeed || 1.0}`,
         `NightTimeSpeedScale=${opts.nightSpeed || 2.0}`,
+        `PlayerDamageMultiplier=${opts.playerDamageMult || 1.0}`,
+        `DinoDamageMultiplier=${opts.dinoDamageMult || 1.0}`,
+        `ResourcesRespawnPeriodMultiplier=${opts.resourceRespawn || 0.5}`,
+        `SupplyCrateLootQualityMultiplier=${opts.supplyCrateLoot || 1.5}`,
         `ServerPVE=${opts.pve === false ? 'False' : 'True'}`,
+        `PreventOfflinePvP=${opts.preventOfflinePvP === false ? 'False' : 'True'}`,
+        `AllowCaveBuildingPvE=${opts.allowCaveBuilding ? 'True' : 'False'}`,
         `AllowFlyerCarryPvE=${opts.flyerCarry === false ? 'False' : 'True'}`,
         `ShowMapPlayerLocation=${opts.showMapLocation === false ? 'False' : 'True'}`,
         `AllowThirdPersonPlayer=${opts.thirdPerson === false ? 'False' : 'True'}`,
@@ -737,6 +822,7 @@ class ServerManager extends EventEmitter {
         `EggHatchSpeedMultiplier=${opts.eggHatchMult || 5}`,
         `BabyMatureSpeedMultiplier=${opts.babyMatureMult || 5}`,
         `MatingIntervalMultiplier=${opts.matingInterval || 0.5}`,
+        `PerLevelStatsMultiplier_DinoTamed[7]=${opts.tamedDinoWeight || 2.0}`,
       ].join('\r\n');
       fs.writeFileSync(path.join(cfgDir, 'Game.ini'), gameIni + '\r\n', 'utf8');
       return;
@@ -765,6 +851,12 @@ class ServerManager extends EventEmitter {
         if (opts.dayLength) setProp('DayNightLength', opts.dayLength);
         if (opts.dropOnDeath !== undefined) setProp('DropOnDeath', opts.dropOnDeath);
         if (opts.airDropFreq !== undefined) setProp('AirDropFrequency', opts.airDropFreq);
+        if (opts.zombieMove !== undefined) setProp('ZombieMove', opts.zombieMove);
+        if (opts.zombieMoveNight !== undefined) setProp('ZombieMoveNight', opts.zombieMoveNight);
+        if (opts.bloodMoonEnemyCount !== undefined) setProp('BloodMoonEnemyCount', opts.bloodMoonEnemyCount);
+        if (opts.maxSpawnedZombies !== undefined) setProp('MaxSpawnedZombies', opts.maxSpawnedZombies);
+        if (opts.landClaimSize !== undefined) setProp('LandClaimSize', opts.landClaimSize);
+        if (opts.buildCreate !== undefined) setProp('BuildCreate', opts.buildCreate ? 'true' : 'false');
         fs.writeFileSync(xmlPath, xml, 'utf8');
       }
       return;
@@ -1667,7 +1759,60 @@ class ServerManager extends EventEmitter {
         break;
     }
 
+    // Injecter arguments de lancement personnalisés & variables d'environnement personnalisées (Mode Pro)
+    if (srv.customArgs && typeof srv.customArgs === 'string') {
+      const parsedExtra = srv.customArgs.match(/(?:[^\s"]+|"[^"]*")+/g) || [];
+      for (const tok of parsedExtra) {
+        args.push(tok.replace(/^"|"$/g, ''));
+      }
+    }
+    if (srv.customEnv && typeof srv.customEnv === 'string') {
+      env = { ...(env || {}) };
+      for (const rawLine of srv.customEnv.split(/\r?\n/)) {
+        const idx = rawLine.indexOf('=');
+        if (idx > 0) {
+          const k = rawLine.slice(0, idx).trim();
+          const v = rawLine.slice(idx + 1).trim();
+          if (k) env[k] = v;
+        }
+      }
+    }
+
     return { command, args, cwd: finalCwd, env };
+  }
+
+  _applyCpuPriority(pid, priority = 'normal') {
+    if (!pid) return;
+    try {
+      const map = {
+        low: os.constants.priority.PRIORITY_BELOW_NORMAL,
+        normal: os.constants.priority.PRIORITY_NORMAL,
+        above: os.constants.priority.PRIORITY_ABOVE_NORMAL,
+        high: os.constants.priority.PRIORITY_HIGH,
+      };
+      const val = map[priority] ?? os.constants.priority.PRIORITY_NORMAL;
+      os.setPriority(pid, val);
+    } catch {
+      // ignorer si Windows refuse la priorité haute sans admin
+    }
+  }
+
+  async restartServer(serverId) {
+    if (this.processes.has(serverId)) {
+      await this.stopServer(serverId, 'Redémarrage du serveur...');
+    }
+    await new Promise((r) => setTimeout(r, 800));
+    return this.startServer(serverId);
+  }
+
+  async autoStartServers() {
+    const toStart = this.servers.filter((s) => s.installed && s.autoStart);
+    for (const srv of toStart) {
+      try {
+        this._pushLog(srv.id, 'Démarrage automatique activé — lancement du serveur...');
+        await this.startServer(srv.id);
+      } catch {}
+    }
   }
 
   /**
@@ -1685,6 +1830,16 @@ class ServerManager extends EventEmitter {
 
     if (!srv.installed) {
       throw new Error("Le serveur n'est pas encore installé.");
+    }
+
+    // Mise à jour automatique SteamCMD au démarrage si activée
+    if (srv.autoUpdateOnStart && game.provider === 'steamcmd') {
+      try {
+        this._pushLog(serverId, 'Mise à jour automatique SteamCMD avant démarrage...');
+        await this.installServer(serverId);
+      } catch (e) {
+        this._pushLog(serverId, `Mise à jour ignorée (${e.message}), tentative de démarrage...`, 'warn');
+      }
     }
 
     this._writeGameConfig(srv);
@@ -1717,6 +1872,7 @@ class ServerManager extends EventEmitter {
 
       this.processes.set(serverId, proc);
       st.pid = proc.pid;
+      this._applyCpuPriority(proc.pid, srv.cpuPriority || 'normal');
       srv.lastPlayedAt = new Date().toISOString();
       this._saveRegistry();
       this._emitState(serverId);
@@ -1816,6 +1972,33 @@ class ServerManager extends EventEmitter {
           st.status = 'error';
           st.error = errMsg;
           this._pushLog(serverId, `Erreur de démarrage : ${errMsg}`, 'error');
+
+          // Watchdog : redémarrage automatique si crash pendant la partie (pas au boot initial en boucle)
+          if (!wasStarting && srv.autoRestartOnCrash) {
+            const now = Date.now();
+            const recent = (this.crashHistory.get(serverId) || []).filter((t) => now - t < 10 * 60 * 1000);
+            if (recent.length < 3) {
+              recent.push(now);
+              this.crashHistory.set(serverId, recent);
+              this._pushLog(
+                serverId,
+                `Watchdog : crash détecté ! Redémarrage automatique dans 5 secondes (tentative ${recent.length}/3)...`,
+                'warn'
+              );
+              this._notifyDiscordStop(srv, game, `Crash détecté — redémarrage automatique (${recent.length}/3)...`);
+              setTimeout(() => {
+                if (!this.processes.has(serverId)) {
+                  this.startServer(serverId).catch(() => {});
+                }
+              }, 5000);
+            } else {
+              this._pushLog(
+                serverId,
+                `Watchdog : 3 crashs en moins de 10 min, arrêt du redémarrage automatique pour protéger ton PC.`,
+                'error'
+              );
+            }
+          }
         } else {
           st.status = 'stopped';
           this._pushLog(serverId, `Serveur arrêté (code ${code ?? 0}).`);
@@ -1949,6 +2132,11 @@ class ServerManager extends EventEmitter {
       clearInterval(iTimer);
       this.idleCheckTimers.delete(serverId);
     }
+    const rTimer = this.scheduledRestartTimers.get(serverId);
+    if (rTimer) {
+      clearInterval(rTimer);
+      this.scheduledRestartTimers.delete(serverId);
+    }
   }
 
   _setupServerTimers(serverId) {
@@ -1990,6 +2178,21 @@ class ServerManager extends EventEmitter {
         }
       }, 60 * 1000);
       this.idleCheckTimers.set(serverId, check);
+    }
+
+    // 3. Redémarrage planifié automatique (toutes les X heures)
+    const restartHours = Number(srv.scheduledRestartHours || 0);
+    if (restartHours >= 1) {
+      const rTimer = setInterval(() => {
+        if (!this.processes.has(serverId)) return;
+        this._pushLog(
+          serverId,
+          `Redémarrage planifié (toutes les ${restartHours}h) : sauvegarde et relance propre...`,
+          'warn'
+        );
+        this.restartServer(serverId).catch(() => {});
+      }, restartHours * 60 * 60 * 1000);
+      this.scheduledRestartTimers.set(serverId, rTimer);
     }
   }
 
@@ -2118,7 +2321,16 @@ class ServerManager extends EventEmitter {
       sizeMb: +(stat.size / 1024 ** 2).toFixed(1),
       createdAt: new Date().toISOString(),
     };
-    srv.backups = [backupEntry, ...(srv.backups || [])].slice(0, 12);
+    const appSettings = this.getSettings() || {};
+    const maxKeep = Math.max(1, Number(srv.maxBackups || appSettings.maxBackupsPerServer || 15));
+    const allBackups = [backupEntry, ...(srv.backups || [])];
+    const pruned = allBackups.slice(maxKeep);
+    for (const old of pruned) {
+      try {
+        if (old.path && fs.existsSync(old.path)) fs.unlinkSync(old.path);
+      } catch {}
+    }
+    srv.backups = allBackups.slice(0, maxKeep);
     this._saveRegistry();
     this._pushLog(serverId, `Sauvegarde créée (${backupEntry.sizeMb} Mo) !`, 'success');
     this._emitState(serverId);

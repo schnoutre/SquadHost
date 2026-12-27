@@ -5,6 +5,7 @@ import LibraryView from './components/LibraryView';
 import CatalogView from './components/CatalogView';
 import ServerDashboard from './components/ServerDashboard';
 import NetworkView from './components/NetworkView';
+import SettingsView from './components/SettingsView';
 import CreateServerModal from './components/CreateServerModal';
 import SharePackModal from './components/SharePackModal';
 import ReproduceModal from './components/ReproduceModal';
@@ -124,6 +125,13 @@ export default function App() {
     };
   }, [showToast]);
 
+  // Appliquer le thème visuel & taille de texte en direct
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-theme', settings?.theme || 'indigo');
+    root.setAttribute('data-font-size', settings?.fontSize || 'normal');
+  }, [settings?.theme, settings?.fontSize]);
+
   // Charger les logs existants quand on sélectionne un serveur
   useEffect(() => {
     if (!selectedServerId || !window.squadhost) return;
@@ -204,6 +212,30 @@ export default function App() {
       showToast('Serveur arrêté proprement.');
     } catch (err) {
       showToast(err.message, 'error');
+    }
+  };
+
+  const handleRestartServer = async (id) => {
+    try {
+      await window.squadhost.restartServer(id);
+      showToast('Serveur redémarré !');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleClearLogs = async (id) => {
+    await window.squadhost?.clearServerLogs(id);
+    setLogsByServer((prev) => ({ ...prev, [id]: [] }));
+    showToast('Console vidée.');
+  };
+
+  const handleRemoveFolder = async (folderPath) => {
+    const res = await window.squadhost?.removeCustomFolder(folderPath);
+    if (res) {
+      setSettings(res.settings);
+      setDetected(res.detected);
+      showToast('Dossier retiré.');
     }
   };
 
@@ -375,7 +407,10 @@ export default function App() {
                   detectedGames={detected.games}
                   onStartServer={handleStartServer}
                   onStopServer={handleStopServer}
+                  onRestartServer={handleRestartServer}
+                  onClearLogs={handleClearLogs}
                   onReinstallServer={handleReinstallServer}
+                  appSettings={settings}
                   onSendCommand={handleSendCommand}
                   onUpdateConfig={handleUpdateConfig}
                   onCreateBackup={handleCreateBackup}
@@ -404,6 +439,20 @@ export default function App() {
                   onStopPlayit={() => window.squadhost?.stopPlayit()}
                   onOpenUpnp={(ports, desc) => window.squadhost?.openUpnpPorts(ports, desc)}
                   onCopy={handleCopy}
+                  onNotify={showToast}
+                />
+              )}
+
+              {activeTab === 'settings' && (
+                <SettingsView
+                  settings={settings}
+                  system={system}
+                  catalogSyncedAt={catalogSyncedAt}
+                  isSyncingCatalog={isSyncingCatalog}
+                  onUpdateSettings={handleUpdateSettings}
+                  onAddFolder={handleAddFolder}
+                  onRemoveFolder={handleRemoveFolder}
+                  onSyncCatalog={handleSyncCatalog}
                   onNotify={showToast}
                 />
               )}

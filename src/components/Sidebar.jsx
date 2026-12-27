@@ -1,5 +1,5 @@
 import React from 'react';
-import { Gamepad2, Server, Compass, Globe, Sparkles, Plus, PackageOpen } from 'lucide-react';
+import { Gamepad2, Server, Compass, Globe, Sparkles, Plus, PackageOpen, Settings } from 'lucide-react';
 
 export default function Sidebar({
   activeTab,
@@ -50,6 +50,14 @@ export default function Sidebar({
       icon: Globe,
       badge: playitState === 'online' ? 'ON' : null,
       badgeColor: 'bg-emerald-500/25 text-emerald-300',
+    },
+    {
+      id: 'settings',
+      label: 'Paramètres App',
+      sub: 'Thèmes, PC, Stockage, Outils',
+      icon: Settings,
+      badge: null,
+      badgeColor: 'bg-white/10 text-slate-300',
     },
   ];
 

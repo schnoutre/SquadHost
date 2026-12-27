@@ -5,7 +5,15 @@ const os = require('os');
 const { CATEGORIES } = require('./catalog/games');
 const catalogSync = require('./services/catalogSync');
 const { scanInstalledGames } = require('./services/gameDetector');
-const { getSystemInfo, getBaseDataDir } = require('./services/runtimeManager');
+const {
+  getSystemInfo,
+  getBaseDataDir,
+  getStorageStats,
+  getToolsStatus,
+  ensureSteamCmd,
+  ensureJava,
+  ensurePlayitAgent,
+} = require('./services/runtimeManager');
 const { NetworkManager } = require('./services/networkManager');
 const { ServerManager } = require('./services/serverManager');
 const { SharePackManager } = require('./services/sharePackManager');
@@ -18,11 +26,26 @@ let forceQuit = false;
 
 const settingsPath = path.join(getBaseDataDir(), 'settings.json');
 let userSettings = {
-  customFolders: [],
+  theme: 'indigo', // indigo | emerald | obsidian | sunset
+  fontSize: 'normal', // normal | large
+  uiDensity: 'comfortable', // comfortable | compact
+  expertMode: false,
+  launchAtStartup: false,
+  minimizeToTray: true,
+  desktopNotifications: true,
+  autoSyncCatalog: true,
   preferredShareMode: 'playit',
+  defaultRamGb: 4,
+  defaultMaxPlayers: 8,
+  defaultCpuPriority: 'normal', // low | normal | above | high
+  maxBackupsPerServer: 15,
+  serversDirOverride: '',
+  customFolders: [],
   discordWebhookUrl: '',
   discordNotifyEnabled: true,
-  minimizeToTray: true,
+  discordNotifyStart: true,
+  discordNotifyStop: true,
+  discordNotifyCrash: true,
 };
 try {
   if (fs.existsSync(settingsPath)) {
@@ -287,8 +310,13 @@ function registerIpc() {
     sharePackManager.stopDirectShare(serverId);
     return serverManager.stopServer(serverId);
   });
+  ipcMain.handle('servers:restart', async (_, serverId) => {
+    sharePackManager.stopDirectShare(serverId);
+    return serverManager.restartServer(serverId);
+  });
   ipcMain.handle('servers:command', (_, serverId, cmd) => serverManager.sendCommand(serverId, cmd));
   ipcMain.handle('servers:logs', (_, serverId) => serverManager.getServerLogs(serverId));
+  ipcMain.handle('servers:clear-logs', (_, serverId) => serverManager.clearServerLogs(serverId));
   ipcMain.handle('servers:backup', (_, serverId) => serverManager.createBackup(serverId));
   ipcMain.handle('servers:restore-backup', (_, serverId, backupId) =>
     serverManager.restoreBackup(serverId, backupId)
@@ -520,13 +548,92 @@ function registerIpc() {
   );
   ipcMain.handle('network:public-ip', () => networkManager.getPublicIp());
 
-  // Paramètres globaux & Discord Webhook
+  // Paramètres globaux, stockage, outils & Discord Webhook
   ipcMain.handle('settings:update', (_, partial) => {
+    const prevStartup = userSettings.launchAtStartup;
     userSettings = { ...userSettings, ...(partial || {}) };
     saveSettings();
+    if (partial && 'launchAtStartup' in partial && partial.launchAtStartup !== prevStartup) {
+      try {
+        app.setLoginItemSettings({ openAtLogin: Boolean(userSettings.launchAtStartup) });
+      } catch {}
+    }
     return userSettings;
   });
   ipcMain.handle('discord:test', (_, webhookUrl) => discordNotifier.sendDiscordTest(webhookUrl));
+
+  ipcMain.handle('app:storage-stats', () => getStorageStats(userSettings.serversDirOverride));
+  ipcMain.handle('app:tools-status', () => getToolsStatus());
+  ipcMain.handle('app:open-data-dir', () => {
+    shell.openPath(getBaseDataDir());
+    return true;
+  });
+  ipcMain.handle('app:pick-servers-dir', async () => {
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: 'Choisir le dossier par défaut des nouveaux serveurs',
+      properties: ['openDirectory'],
+    });
+    if (res.canceled || !res.filePaths[0]) return null;
+    userSettings.serversDirOverride = res.filePaths[0];
+    saveSettings();
+    return userSettings;
+  });
+  ipcMain.handle('app:remove-custom-folder', async (_, folderPath) => {
+    userSettings.customFolders = (userSettings.customFolders || []).filter((f) => f !== folderPath);
+    saveSettings();
+    const detected = await scanInstalledGames(userSettings.customFolders);
+    return { settings: userSettings, detected };
+  });
+  ipcMain.handle('app:clean-temp-logs', () => {
+    let removed = 0;
+    for (const srv of serverManager.servers) {
+      const logsDir = path.join(srv.installDir, 'Logs');
+      if (fs.existsSync(logsDir)) {
+        try {
+          const files = fs
+            .readdirSync(logsDir)
+            .filter((f) => f.endsWith('.log') || f.endsWith('.txt'))
+            .map((f) => ({ f, m: fs.statSync(path.join(logsDir, f)).mtimeMs }))
+            .sort((a, b) => b.m - a.m);
+          for (const old of files.slice(5)) {
+            try {
+              fs.unlinkSync(path.join(logsDir, old.f));
+              removed++;
+            } catch {}
+          }
+        } catch {}
+      }
+    }
+    return { ok: true, removed };
+  });
+  ipcMain.handle('app:reinstall-tool', async (_, toolName) => {
+    if (toolName === 'steamcmd') await ensureSteamCmd();
+    else if (toolName === 'java') await ensureJava();
+    else if (toolName === 'playit') await ensurePlayitAgent();
+    return getToolsStatus();
+  });
+  ipcMain.handle('app:export-settings', async () => {
+    const res = await dialog.showSaveDialog(mainWindow, {
+      title: 'Exporter les réglages de SquadHost',
+      defaultPath: 'SquadHost-Reglages.json',
+      filters: [{ name: 'Fichier JSON (.json)', extensions: ['json'] }],
+    });
+    if (res.canceled || !res.filePath) return null;
+    fs.writeFileSync(res.filePath, JSON.stringify(userSettings, null, 2), 'utf8');
+    return { ok: true, path: res.filePath };
+  });
+  ipcMain.handle('app:import-settings', async () => {
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: 'Importer des réglages SquadHost (.json)',
+      properties: ['openFile'],
+      filters: [{ name: 'Fichier JSON (.json)', extensions: ['json'] }],
+    });
+    if (res.canceled || !res.filePaths[0]) return null;
+    const imported = JSON.parse(fs.readFileSync(res.filePaths[0], 'utf8').replace(/^\uFEFF/, ''));
+    userSettings = { ...userSettings, ...imported };
+    saveSettings();
+    return userSettings;
+  });
 
   // Utilitaires
   ipcMain.handle('util:copy', (_, text) => {
@@ -549,20 +656,27 @@ app.whenReady().then(() => {
   createSystemTray();
 
   // Synchronisation automatique en arrière-plan du catalogue Nitrado au démarrage !
+  if (userSettings.autoSyncCatalog !== false) {
+    setTimeout(() => {
+      catalogSync
+        .syncWithNitradoCatalog()
+        .then((res) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('catalog:updated', {
+              catalog: res.catalog,
+              syncedAt: res.syncedAt,
+              addedCount: res.addedCount,
+            });
+          }
+        })
+        .catch(() => {});
+    }, 2500);
+  }
+
+  // Démarrage automatique des serveurs marqués "autoStart"
   setTimeout(() => {
-    catalogSync
-      .syncWithNitradoCatalog()
-      .then((res) => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('catalog:updated', {
-            catalog: res.catalog,
-            syncedAt: res.syncedAt,
-            addedCount: res.addedCount,
-          });
-        }
-      })
-      .catch(() => {});
-  }, 2500);
+    serverManager.autoStartServers().catch(() => {});
+  }, 4000);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

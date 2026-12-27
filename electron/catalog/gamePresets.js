@@ -61,6 +61,40 @@ const ARK_SHARED_OPTIONS = [
   { key: 'thirdPerson', label: 'Autoriser la caméra 3e personne', type: 'toggle', default: true },
   { key: 'crosshair', label: 'Afficher le viseur au centre de l’écran', type: 'toggle', default: true },
   { key: 'noDecay', label: 'Désactiver la dégradation des bases PvE', type: 'toggle', default: true },
+  { key: 'preventOfflinePvP', label: 'Protection hors-ligne (anti-raid quand déco)', type: 'toggle', default: true },
+  { key: 'allowCaveBuilding', label: 'Autoriser la construction dans les grottes', type: 'toggle', default: false },
+  { key: 'playerDamageMult', label: 'Dégâts infligés par les joueurs', type: 'select', default: '1.0', options: [
+    { value: '1.0', label: 'Normal (x1)' },
+    { value: '1.5', label: 'Fort (x1.5)' },
+    { value: '2.0', label: 'Double (x2)' },
+  ]},
+  { key: 'dinoDamageMult', label: 'Dégâts des dinos sauvages', type: 'select', default: '1.0', options: [
+    { value: '0.5', label: 'Doux (x0.5)' },
+    { value: '1.0', label: 'Normal (x1)' },
+    { value: '1.5', label: 'Dangereux (x1.5)' },
+  ]},
+  { key: 'tamedDinoWeight', label: 'Poids transportable des dinos apprivoisés', type: 'select', default: '2.0', options: [
+    { value: '1.0', label: 'Officiel (x1)' },
+    { value: '2.0', label: 'Confort (x2)' },
+    { value: '5.0', label: 'Super porteur (x5)' },
+    { value: '10.0', label: 'Illimité ou presque (x10)' },
+  ]},
+  { key: 'resourceRespawn', label: 'Vitesse de réapparition des ressources', type: 'select', default: '0.5', options: [
+    { value: '0.25', label: 'Très rapide (4x plus vite)' },
+    { value: '0.5', label: 'Rapide (2x plus vite)' },
+    { value: '1.0', label: 'Officiel (Normal)' },
+  ]},
+  { key: 'supplyCrateLoot', label: 'Qualité du loot dans les rayons (Drops)', type: 'select', default: '1.5', options: [
+    { value: '1.0', label: 'Officiel (x1)' },
+    { value: '1.5', label: 'Amélioré (x1.5)' },
+    { value: '2.5', label: 'Généreux (x2.5)' },
+    { value: '4.0', label: 'Épique (x4)' },
+  ]},
+  { key: 'dayCycleSpeed', label: 'Vitesse globale du cycle Jour/Nuit', type: 'select', default: '1.0', options: [
+    { value: '0.5', label: 'Journées 2x plus longues' },
+    { value: '1.0', label: 'Normale' },
+    { value: '1.5', label: 'Plus rapide (x1.5)' },
+  ]},
   { key: 'nightSpeed', label: 'Durée de la nuit', type: 'select', default: '2.0', options: [
     { value: '1.0', label: 'Normale' },
     { value: '2.0', label: 'Nuits 2x plus courtes (Recommandé)' },
@@ -146,6 +180,13 @@ const GAME_EXTRA_PRESETS = {
       { value: '14', label: '14 chunks (Loin)' },
       { value: '20', label: '20 chunks (Très loin)' },
     ]},
+    { key: 'simulationDistance', label: 'Distance de simulation (mobs/redstone)', type: 'select', default: '8', options: [
+      { value: '6', label: '6 chunks (Éco CPU)' },
+      { value: '8', label: '8 chunks (Recommandé)' },
+      { value: '12', label: '12 chunks (Large)' },
+    ]},
+    { key: 'forceGamemode', label: 'Forcer le mode de jeu à chaque connexion', type: 'toggle', default: false },
+    { key: 'commandBlocks', label: 'Activer les Blocs de commande', type: 'toggle', default: true },
     { key: 'spawnProtection', label: 'Protection du spawn (0 = libre partout)', type: 'select', default: '0', options: [
       { value: '0', label: '0 bloc (Tes potes construisent partout)' },
       { value: '8', label: '8 blocs' },
@@ -264,6 +305,41 @@ const GAME_EXTRA_PRESETS = {
       { value: '0.5', label: 'Moitié moins (confort)' },
       { value: '1.0', label: 'Normale' },
     ]},
+    { key: 'dayTimeSpeed', label: 'Vitesse de la journée', type: 'select', default: '1.0', options: [
+      { value: '0.5', label: 'Journées 2x plus longues' },
+      { value: '1.0', label: 'Normale' },
+      { value: '2.0', label: 'Rapide (x2)' },
+    ]},
+    { key: 'nightTimeSpeed', label: 'Vitesse de la nuit', type: 'select', default: '1.0', options: [
+      { value: '1.0', label: 'Normale' },
+      { value: '2.0', label: 'Nuits 2x plus courtes' },
+      { value: '3.0', label: 'Nuits 3x plus courtes' },
+    ]},
+    { key: 'palSpawnNumRate', label: 'Quantité de Pals sauvages', type: 'select', default: '1.0', options: [
+      { value: '1.0', label: 'Normal (x1)' },
+      { value: '1.5', label: 'Abondant (x1.5)' },
+      { value: '2.0', label: 'Double (x2)' },
+    ]},
+    { key: 'damageFromPlayer', label: 'Dégâts infligés par les joueurs', type: 'select', default: '1.0', options: [
+      { value: '1.0', label: 'Normal (x1)' },
+      { value: '1.5', label: 'Fort (x1.5)' },
+      { value: '2.0', label: 'Double (x2)' },
+    ]},
+    { key: 'damageToPlayer', label: 'Dégâts subis par les joueurs', type: 'select', default: '1.0', options: [
+      { value: '0.5', label: 'Moitié moins (Facile)' },
+      { value: '1.0', label: 'Normal (x1)' },
+      { value: '1.5', label: 'Difficile (x1.5)' },
+    ]},
+    { key: 'structureDecay', label: 'Dégradation des bases hors camp', type: 'select', default: '1.0', options: [
+      { value: '0.0', label: 'Désactivée (0)' },
+      { value: '0.5', label: 'Réduite (x0.5)' },
+      { value: '1.0', label: 'Normale (x1)' },
+    ]},
+    { key: 'guildPlayerMax', label: 'Joueurs max par guilde', type: 'select', default: '20', options: [
+      { value: '10', label: '10 joueurs' },
+      { value: '20', label: '20 joueurs (Normal)' },
+      { value: '32', label: '32 joueurs' },
+    ]},
     { key: 'raids', label: 'Raids ennemis sur ta base', type: 'toggle', default: true },
     { key: 'pvp', label: 'Combat entre joueurs (PvP)', type: 'toggle', default: false },
     { key: 'deathPenalty', label: 'Pénalité à la mort', type: 'select', default: 'Item', options: [
@@ -329,6 +405,34 @@ const GAME_EXTRA_PRESETS = {
       { value: '72', label: 'Tous les 3 jours (Normal)' },
       { value: '168', label: 'Toutes les semaines' },
     ]},
+    { key: 'zombieMove', label: 'Vitesse des zombies le JOUR', type: 'select', default: '0', options: [
+      { value: '0', label: 'Marchent (Classique)' },
+      { value: '1', label: 'Trottinent' },
+      { value: '2', label: 'Courent' },
+      { value: '3', label: 'Sprintent' },
+    ]},
+    { key: 'zombieMoveNight', label: 'Vitesse des zombies la NUIT', type: 'select', default: '3', options: [
+      { value: '0', label: 'Marchent (Chill)' },
+      { value: '1', label: 'Trottinent' },
+      { value: '2', label: 'Courent' },
+      { value: '3', label: 'Sprintent (Classique)' },
+    ]},
+    { key: 'bloodMoonEnemyCount', label: 'Zombies par joueur pendant la Lune de Sang', type: 'select', default: '8', options: [
+      { value: '4', label: '4 zombies (Léger)' },
+      { value: '8', label: '8 zombies (Normal)' },
+      { value: '16', label: '16 zombies (Intense)' },
+      { value: '32', label: '32 zombies (Chaos !)' },
+    ]},
+    { key: 'maxSpawnedZombies', label: 'Limite totale de zombies sur la carte', type: 'select', default: '64', options: [
+      { value: '32', label: '32 (Éco CPU)' },
+      { value: '64', label: '64 (Normal)' },
+      { value: '96', label: '96 (Chargé)' },
+    ]},
+    { key: 'landClaimSize', label: 'Taille de la zone protégée (Land Claim)', type: 'select', default: '41', options: [
+      { value: '41', label: '41 blocs (Normal)' },
+      { value: '71', label: '71 blocs (Grande base)' },
+    ]},
+    { key: 'buildCreate', label: 'Activer le Menu Créatif (triche/construction)', type: 'toggle', default: false },
   ],
 
   // ========================
@@ -460,10 +564,30 @@ const GAME_EXTRA_PRESETS = {
       { value: '2.0', label: 'Double (x2)' },
       { value: '5.0', label: 'Géant (x5)' },
     ]},
-    { key: 'craftSpeed', label: 'Vitesse de craft & raffinage', type: 'select', default: '1.0', options: [
+    { key: 'craftSpeedMult', label: 'Vitesse de fabrication (Craft)', type: 'select', default: '1.0', options: [
       { value: '1.0', label: 'Normale (x1)' },
       { value: '2.0', label: 'Rapide (x2)' },
       { value: '4.0', label: 'Turbo (x4)' },
+    ]},
+    { key: 'refineSpeedMult', label: 'Vitesse de raffinage (Fours / Scieries)', type: 'select', default: '1.0', options: [
+      { value: '1.0', label: 'Normale (x1)' },
+      { value: '2.0', label: 'Rapide (x2)' },
+      { value: '4.0', label: 'Turbo (x4)' },
+    ]},
+    { key: 'bloodDrainMult', label: 'Vitesse de perte de sang', type: 'select', default: '1.0', options: [
+      { value: '0.5', label: 'Moitié moins vite (Chill)' },
+      { value: '1.0', label: 'Normale (x1)' },
+      { value: '1.5', label: 'Rapide (x1.5)' },
+    ]},
+    { key: 'sunDamageMult', label: 'Dégâts du soleil', type: 'select', default: '1.0', options: [
+      { value: '0.25', label: 'Très faibles (x0.25)' },
+      { value: '0.5', label: 'Réduits (x0.5)' },
+      { value: '1.0', label: 'Normaux (x1)' },
+    ]},
+    { key: 'castleHeartLimit', label: 'Châteaux max par joueur / clan', type: 'select', default: '2', options: [
+      { value: '1', label: '1 château' },
+      { value: '2', label: '2 châteaux (Normal)' },
+      { value: '4', label: '4 châteaux' },
     ]},
     { key: 'teleportBound', label: 'Autoriser téléportation avec toutes les ressources', type: 'toggle', default: true },
     { key: 'clanSize', label: 'Taille max d’un clan', type: 'select', default: '4', options: [

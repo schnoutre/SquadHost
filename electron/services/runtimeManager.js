@@ -22,7 +22,14 @@ function getToolsDir() {
   return dir;
 }
 
-function getServersDir() {
+function getServersDir(customOverride = null) {
+  if (customOverride && typeof customOverride === 'string' && customOverride.trim()) {
+    try {
+      const target = customOverride.trim();
+      fs.mkdirSync(target, { recursive: true });
+      return target;
+    } catch {}
+  }
   const dir = path.join(getBaseDataDir(), 'servers');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
@@ -460,6 +467,60 @@ async function ensurePlayitAgent(onStatus = () => {}) {
   return localExe;
 }
 
+function computeDirSizeBytes(dirPath, maxDepth = 5, depth = 0) {
+  if (!dirPath || !fs.existsSync(dirPath) || depth > maxDepth) return 0;
+  let total = 0;
+  let entries = [];
+  try {
+    entries = fs.readdirSync(dirPath, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  for (const e of entries) {
+    const full = path.join(dirPath, e.name);
+    if (e.isDirectory()) {
+      total += computeDirSizeBytes(full, maxDepth, depth + 1);
+    } else {
+      try {
+        total += fs.statSync(full).size;
+      } catch {}
+    }
+  }
+  return total;
+}
+
+function getStorageStats(customServersDir = '') {
+  const serversDir = getServersDir(customServersDir);
+  const backupsDir = getBackupsDir();
+  const toolsDir = getToolsDir();
+  const toMb = (b) => +(b / 1024 ** 2).toFixed(1);
+  const serversMb = toMb(computeDirSizeBytes(serversDir));
+  const backupsMb = toMb(computeDirSizeBytes(backupsDir));
+  const toolsMb = toMb(computeDirSizeBytes(toolsDir));
+  return {
+    dataDir: getBaseDataDir(),
+    serversDir,
+    backupsDir,
+    toolsDir,
+    serversMb,
+    backupsMb,
+    toolsMb,
+    totalMb: +(serversMb + backupsMb + toolsMb).toFixed(1),
+  };
+}
+
+function getToolsStatus() {
+  const toolsDir = getToolsDir();
+  const steamCmdPath = path.join(toolsDir, 'steamcmd', 'steamcmd.exe');
+  const javaPath = findFileRecursive(path.join(toolsDir, 'java'), 'java.exe', 4);
+  const playitPath = path.join(toolsDir, 'playit', 'playit.exe');
+  return {
+    steamcmd: { installed: fs.existsSync(steamCmdPath), path: steamCmdPath },
+    java: { installed: Boolean(javaPath && fs.existsSync(javaPath)), path: javaPath || '' },
+    playit: { installed: fs.existsSync(playitPath), path: playitPath },
+  };
+}
+
 /**
  * Infos système utiles (RAM, CPU, disque) pour aider l'utilisateur
  */
@@ -484,6 +545,8 @@ module.exports = {
   getToolsDir,
   getServersDir,
   getBackupsDir,
+  getStorageStats,
+  getToolsStatus,
   fetchJson,
   downloadFile,
   extractZip,

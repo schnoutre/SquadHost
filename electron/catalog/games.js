@@ -413,6 +413,40 @@ const BASE_GAMES_CATALOG = [
         { value: 'Medium', label: 'Moyenne (100x100)' },
         { value: 'Large', label: 'Grande (140x140)' },
       ]},
+      { key: 'simulationLevel', label: 'Niveau de simulation écologique', type: 'select', default: 'Normal', options: [
+        { value: 'Low', label: 'Faible (léger pour le PC)' },
+        { value: 'Normal', label: 'Normale (Recommandé)' },
+        { value: 'High', label: 'Élevée (très réaliste)' },
+      ]},
+      { key: 'structuralIntegrity', label: 'Intégrité structurelle (gravité / effondrements)', type: 'select', default: 'Normal', options: [
+        { value: 'Disabled', label: 'Désactivée (constructions libres)' },
+        { value: 'Low', label: 'Souple' },
+        { value: 'Normal', label: 'Normale' },
+      ]},
+      { key: 'endgameCraftCost', label: 'Coût des technologies de fin de partie', type: 'select', default: 'Normal', options: [
+        { value: 'Reduced', label: 'Réduit (plus facile)' },
+        { value: 'Normal', label: 'Normal' },
+        { value: 'Increased', label: 'Augmenté (plus dur)' },
+      ]},
+      { key: 'skillbookCraftCost', label: 'Coût de fabrication des livres de compétences', type: 'select', default: 'Normal', options: [
+        { value: 'Reduced', label: 'Réduit (plus facile)' },
+        { value: 'Normal', label: 'Normal' },
+        { value: 'Increased', label: 'Augmenté (plus dur)' },
+      ]},
+      { key: 'hoursPlayedPerDay', label: 'Heures moyennes jouées par jour (équilibre XP)', type: 'select', default: '3.0', options: [
+        { value: '1.0', label: '1h / jour (joueurs occasionnels)' },
+        { value: '3.0', label: '3h / jour (Normal)' },
+        { value: '6.0', label: '6h / jour (gros joueurs)' },
+      ]},
+      { key: 'allowDeepOceanBuilding', label: 'Autoriser la construction en océan profond', type: 'toggle', default: false },
+      { key: 'publicServer', label: 'Afficher dans la liste publique Eco', type: 'toggle', default: false },
+      {
+        key: 'discordAddress',
+        label: 'Lien Discord affiché dans Eco (optionnel)',
+        type: 'text',
+        default: '',
+        placeholder: 'https://discord.gg/...',
+      },
       {
         key: 'ecoUserToken',
         label: 'Token Serveur Eco (play.eco/account — vide = démarrage hors-ligne)',

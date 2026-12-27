@@ -29,6 +29,12 @@ import {
   Crown,
   Moon,
   Activity,
+  Cpu,
+  Clock,
+  Search,
+  ChevronDown,
+  ChevronUp,
+  Zap,
 } from 'lucide-react';
 import GameArtwork from './GameArtwork';
 import ModsPanel from './ModsPanel';
@@ -56,7 +62,10 @@ export default function ServerDashboard({
   detectedGames,
   onStartServer,
   onStopServer,
+  onRestartServer,
+  onClearLogs,
   onReinstallServer,
+  appSettings,
   onSendCommand,
   onUpdateConfig,
   onCreateBackup,
@@ -85,19 +94,37 @@ export default function ServerDashboard({
   // Formulaire réglages rapides
   const selected = servers.find((s) => s.id === selectedServerId) || servers[0] || null;
   const [editName, setEditName] = useState('');
+  const [editDescription, setEditDescription] = useState('');
   const [editPassword, setEditPassword] = useState('');
+  const [editAdminPassword, setEditAdminPassword] = useState('');
+  const [editPort, setEditPort] = useState(25565);
   const [editMaxPlayers, setEditMaxPlayers] = useState(8);
   const [editRamGb, setEditRamGb] = useState(4);
+  const [editCustomArgs, setEditCustomArgs] = useState('');
+  const [editCustomEnv, setEditCustomEnv] = useState('');
   const [editOptions, setEditOptions] = useState({});
+  const [optFilter, setOptFilter] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(Boolean(appSettings?.expertMode));
+  const [logFilter, setLogFilter] = useState('all'); // all | error | success | command
   const [configRefreshKey, setConfigRefreshKey] = useState(0);
   const consoleEndRef = useRef(null);
 
   useEffect(() => {
+    if (appSettings?.expertMode) setShowAdvanced(true);
+  }, [appSettings?.expertMode]);
+
+  useEffect(() => {
     if (selected) {
       setEditName(selected.name);
+      setEditDescription(selected.description || '');
       setEditPassword(selected.password || '');
+      setEditAdminPassword(selected.adminPassword || '');
+      setEditPort(selected.port || selected.game?.defaultPort || 25565);
       setEditMaxPlayers(selected.maxPlayers || 8);
       setEditRamGb(selected.ramGb || 4);
+      setEditCustomArgs(selected.customArgs || '');
+      setEditCustomEnv(selected.customEnv || '');
+      setOptFilter('');
       const defaults = {};
       (selected.game?.extraOptions || []).forEach((o) => {
         defaults[o.key] = o.default;
@@ -188,9 +215,14 @@ export default function ServerDashboard({
     e.preventDefault();
     await onUpdateConfig(selected.id, {
       name: editName,
+      description: editDescription,
       password: editPassword,
+      adminPassword: editAdminPassword,
+      port: Number(editPort),
       maxPlayers: Number(editMaxPlayers),
       ramGb: Number(editRamGb),
+      customArgs: editCustomArgs,
+      customEnv: editCustomEnv,
       options: editOptions,
     });
     setConfigRefreshKey((k) => k + 1);
@@ -328,13 +360,24 @@ export default function ServerDashboard({
                     DÉMARRER
                   </button>
                 ) : (
-                  <button
-                    onClick={() => onStopServer(selected.id)}
-                    className="px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-extrabold flex items-center gap-2 transition active:scale-[0.98]"
-                  >
-                    <Square className="w-4 h-4 fill-white" />
-                    ARRÊTER
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => onRestartServer?.(selected.id)}
+                      disabled={isBusy}
+                      className="px-4 py-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-sm font-bold flex items-center gap-2 transition active:scale-[0.98]"
+                      title="Arrête proprement et relance le serveur"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      Redémarrer
+                    </button>
+                    <button
+                      onClick={() => onStopServer(selected.id)}
+                      className="px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-extrabold flex items-center gap-2 transition active:scale-[0.98]"
+                    >
+                      <Square className="w-4 h-4 fill-white" />
+                      ARRÊTER
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -936,8 +979,8 @@ export default function ServerDashboard({
                 </div>
               )}
 
-              {/* Paramètres généraux */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {/* Paramètres généraux & Réseau */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 <div>
                   <label className="block text-xs text-slate-300 font-semibold mb-1">Nom du serveur</label>
                   <input
@@ -947,8 +990,20 @@ export default function ServerDashboard({
                     className="w-full px-3.5 py-2 rounded-xl bg-bg-950 border border-white/10 text-xs text-white"
                   />
                 </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs text-slate-300 font-semibold mb-1">
+                    Description / Message de bienvenue (MOTD)
+                  </label>
+                  <input
+                    type="text"
+                    value={editDescription}
+                    onChange={(e) => setEditDescription(e.target.value)}
+                    placeholder="Serveur privé entre potes (SquadHost)"
+                    className="w-full px-3.5 py-2 rounded-xl bg-bg-950 border border-white/10 text-xs text-white"
+                  />
+                </div>
                 <div>
-                  <label className="block text-xs text-slate-300 font-semibold mb-1">Mot de passe</label>
+                  <label className="block text-xs text-slate-300 font-semibold mb-1">Mot de passe joueur</label>
                   <input
                     type="text"
                     value={editPassword}
@@ -959,12 +1014,37 @@ export default function ServerDashboard({
                 </div>
                 <div>
                   <label className="block text-xs text-slate-300 font-semibold mb-1">
+                    Mot de passe Admin / RCON
+                  </label>
+                  <input
+                    type="text"
+                    value={editAdminPassword}
+                    onChange={(e) => setEditAdminPassword(e.target.value)}
+                    placeholder="Pour commandes admin en jeu"
+                    className="w-full px-3.5 py-2 rounded-xl bg-bg-950 border border-white/10 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-300 font-semibold mb-1">
+                    Port du serveur ({selected.game?.protocol || 'UDP/TCP'})
+                  </label>
+                  <input
+                    type="number"
+                    min={1024}
+                    max={65535}
+                    value={editPort}
+                    onChange={(e) => setEditPort(Number(e.target.value))}
+                    className="w-full px-3.5 py-2 rounded-xl bg-bg-950 border border-white/10 text-xs text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-300 font-semibold mb-1">
                     Places max : <strong className="text-brand-300">{editMaxPlayers} potes</strong>
                   </label>
                   <input
                     type="range"
                     min={2}
-                    max={selected.game?.maxPlayersLimit || 10}
+                    max={Math.max(selected.game?.maxPlayersLimit || 10, 20)}
                     value={editMaxPlayers}
                     onChange={(e) => setEditMaxPlayers(Number(e.target.value))}
                     className="w-full accent-brand-500 mt-2"
@@ -975,7 +1055,7 @@ export default function ServerDashboard({
                   <input
                     type="number"
                     min={1}
-                    max={32}
+                    max={64}
                     value={editRamGb}
                     onChange={(e) => setEditRamGb(Number(e.target.value))}
                     className="w-full px-3.5 py-2 rounded-xl bg-bg-950 border border-white/10 text-xs text-white"
@@ -986,22 +1066,40 @@ export default function ServerDashboard({
               {/* RÉGLAGES DE GAMEPLAY SPÉCIFIQUES AU JEU (Récolte, XP, Météorite, Monde, Difficulté...) */}
               {(selected.game?.extraOptions || []).length > 0 && (
                 <div className="p-4 rounded-2xl bg-bg-950/90 border border-brand-500/30 space-y-3.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-sm font-bold text-brand-300 flex items-center gap-2">
                       <Sliders className="w-4 h-4" />
-                      Paramètres de la partie ({selected.game.name})
+                      Paramètres de la partie ({selected.game.name} — {selected.game.extraOptions.length} réglages)
                     </div>
-                    <span className="text-[11px] text-slate-400">
-                      Récolte, XP, Craft, Difficulté & Monde
-                    </span>
+                    {selected.game.extraOptions.length > 6 && (
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={optFilter}
+                          onChange={(e) => setOptFilter(e.target.value)}
+                          placeholder="Filtrer un réglage..."
+                          className="pl-8 pr-3 py-1 rounded-lg bg-bg-900 border border-white/10 text-xs text-white w-48"
+                        />
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {selected.game.extraOptions.map((opt) => (
+                    {selected.game.extraOptions
+                      .filter(
+                        (opt) =>
+                          !optFilter.trim() ||
+                          opt.label.toLowerCase().includes(optFilter.trim().toLowerCase()) ||
+                          opt.key.toLowerCase().includes(optFilter.trim().toLowerCase())
+                      )
+                      .map((opt) => (
                       <div
                         key={opt.key}
                         className={`p-3 rounded-xl bg-bg-900 border border-white/10 flex items-center justify-between gap-3 ${
-                          opt.key === 'ecoUserToken' ? 'md:col-span-2 flex-col sm:flex-row sm:items-center' : ''
+                          opt.key === 'ecoUserToken' || opt.key === 'dstToken'
+                            ? 'md:col-span-2 flex-col sm:flex-row sm:items-center'
+                            : ''
                         }`}
                       >
                         <label className="text-xs font-semibold text-slate-200 leading-snug">
@@ -1013,7 +1111,7 @@ export default function ServerDashboard({
                             onChange={(e) =>
                               setEditOptions({ ...editOptions, [opt.key]: e.target.value })
                             }
-                            className="px-3 py-1.5 rounded-lg bg-bg-950 border border-white/15 text-xs text-white max-w-[200px]"
+                            className="px-3 py-1.5 rounded-lg bg-bg-950 border border-white/15 text-xs text-white max-w-[210px]"
                           >
                             {opt.options.map((o) => (
                               <option key={o.value} value={o.value}>
@@ -1053,7 +1151,9 @@ export default function ServerDashboard({
                             }
                             placeholder={opt.placeholder || 'Optionnel'}
                             className={`${
-                              opt.key === 'ecoUserToken' ? 'w-full sm:w-80' : 'w-40'
+                              opt.key === 'ecoUserToken' || opt.key === 'dstToken'
+                                ? 'w-full sm:w-80'
+                                : 'w-40'
                             } px-3 py-1.5 rounded-lg bg-bg-950 border border-white/15 text-xs text-white`}
                           />
                         )}
@@ -1063,6 +1163,199 @@ export default function ServerDashboard({
                 </div>
               )}
 
+              {/* AUTOMATISATION & STABILITÉ (Nitrado / VeryGames Pro) */}
+              <div className="p-4 rounded-2xl bg-bg-950/90 border border-white/10 space-y-3">
+                <div className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                  <Zap className="w-4 h-4" />
+                  Automatisation, Stabilité & Partage (modifiables à chaud)
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-bg-900 border border-white/10 cursor-pointer">
+                    <div>
+                      <div className="text-xs font-bold text-white">Watchdog anti-crash</div>
+                      <div className="text-[11px] text-slate-400">Relance automatiquement si le serveur plante.</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={selected.autoRestartOnCrash !== false}
+                      onChange={(e) => onUpdateConfig(selected.id, { autoRestartOnCrash: e.target.checked })}
+                      className="w-4 h-4 accent-emerald-500 cursor-pointer shrink-0"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-bg-900 border border-white/10 cursor-pointer">
+                    <div>
+                      <div className="text-xs font-bold text-white">Démarrage auto avec SquadHost</div>
+                      <div className="text-[11px] text-slate-400">Démarre tout seul dès que tu ouvres le logiciel.</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(selected.autoStart)}
+                      onChange={(e) => onUpdateConfig(selected.id, { autoStart: e.target.checked })}
+                      className="w-4 h-4 accent-emerald-500 cursor-pointer shrink-0"
+                    />
+                  </label>
+
+                  {selected.game?.provider === 'steamcmd' && (
+                    <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-bg-900 border border-white/10 cursor-pointer">
+                      <div>
+                        <div className="text-xs font-bold text-white">Mise à jour auto SteamCMD</div>
+                        <div className="text-[11px] text-slate-400">Vérifie les mises à jour du jeu avant chaque lancement.</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selected.autoUpdateOnStart)}
+                        onChange={(e) => onUpdateConfig(selected.id, { autoUpdateOnStart: e.target.checked })}
+                        className="w-4 h-4 accent-emerald-500 cursor-pointer shrink-0"
+                      />
+                    </label>
+                  )}
+
+                  <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-bg-900 border border-white/10">
+                    <div className="flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-brand-400 shrink-0" />
+                      <div>
+                        <div className="text-xs font-bold text-white">Redémarrage planifié</div>
+                        <div className="text-[11px] text-slate-400">Libère la RAM périodiquement.</div>
+                      </div>
+                    </div>
+                    <select
+                      value={selected.scheduledRestartHours ?? 0}
+                      onChange={(e) =>
+                        onUpdateConfig(selected.id, { scheduledRestartHours: Number(e.target.value) })
+                      }
+                      className="px-2.5 py-1.5 rounded-lg bg-bg-950 border border-white/15 text-xs text-white"
+                    >
+                      <option value={0}>Désactivé</option>
+                      <option value={6}>Toutes les 6h</option>
+                      <option value={12}>Toutes les 12h</option>
+                      <option value={24}>Toutes les 24h</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-bg-900 border border-white/10">
+                    <div className="flex items-center gap-2">
+                      <Moon className="w-4 h-4 text-brand-400 shrink-0" />
+                      <div>
+                        <div className="text-xs font-bold text-white">Mise en veille auto</div>
+                        <div className="text-[11px] text-slate-400">Éteint si personne ne joue.</div>
+                      </div>
+                    </div>
+                    <select
+                      value={selected.idleStopMinutes ?? 0}
+                      onChange={(e) =>
+                        onUpdateConfig(selected.id, { idleStopMinutes: Number(e.target.value) })
+                      }
+                      className="px-2.5 py-1.5 rounded-lg bg-bg-950 border border-white/15 text-xs text-white"
+                    >
+                      <option value={0}>Désactivée</option>
+                      <option value={30}>30 min vide</option>
+                      <option value={60}>1 heure vide</option>
+                      <option value={120}>2 heures vide</option>
+                    </select>
+                  </div>
+
+                  <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-bg-900 border border-white/10 hover:border-emerald-500/40 cursor-pointer">
+                    <div>
+                      <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                        Autoriser le clonage par mes potes
+                        <span
+                          className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                            selected.allowClone
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-white/10 text-slate-400'
+                          }`}
+                        >
+                          {selected.allowClone ? 'ON' : 'OFF'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400">Export .squadpack + partage direct.</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(selected.allowClone)}
+                      onChange={(e) => onUpdateConfig(selected.id, { allowClone: e.target.checked })}
+                      className="w-4 h-4 accent-emerald-500 cursor-pointer shrink-0"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* RÉGLAGES AVANCÉS / EXPERT (CPU, CLI, ENV, RÉTENTION) */}
+              <div className="rounded-2xl bg-bg-950/90 border border-white/10 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvanced((v) => !v)}
+                  className="w-full px-4 py-3 flex items-center justify-between text-xs font-bold text-slate-200 hover:bg-white/5 transition"
+                >
+                  <span className="flex items-center gap-2">
+                    <Cpu className="w-4 h-4 text-brand-400" />
+                    Options Avancées / Expert (Priorité CPU, arguments de lancement, variables d’environnement)
+                  </span>
+                  {showAdvanced ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                </button>
+
+                {showAdvanced && (
+                  <div className="p-4 pt-1 border-t border-white/10 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs text-slate-300 font-semibold mb-1">
+                        Priorité CPU Windows de ce serveur
+                      </label>
+                      <select
+                        value={selected.cpuPriority || 'normal'}
+                        onChange={(e) => onUpdateConfig(selected.id, { cpuPriority: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl bg-bg-900 border border-white/15 text-xs text-white"
+                      >
+                        <option value="low">Basse (laisse tout le CPU à ton jeu)</option>
+                        <option value="normal">Normale (Recommandé)</option>
+                        <option value="above">Au-dessus de la normale (Serveur très fluide)</option>
+                        <option value="high">Haute (Priorité maximale)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-300 font-semibold mb-1">
+                        Nombre max de sauvegardes conservées
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={selected.maxBackups ?? 15}
+                        onChange={(e) =>
+                          onUpdateConfig(selected.id, { maxBackups: Number(e.target.value) || 15 })
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-bg-900 border border-white/15 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-300 font-semibold mb-1">
+                        Arguments de lancement supplémentaires (CLI)
+                      </label>
+                      <input
+                        type="text"
+                        value={editCustomArgs}
+                        onChange={(e) => setEditCustomArgs(e.target.value)}
+                        placeholder="Ex: -NoBattlEye -crossplay +server.pve true"
+                        className="w-full px-3 py-2 rounded-xl bg-bg-900 border border-white/15 text-xs text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-300 font-semibold mb-1">
+                        Variables d’environnement (1 par ligne : CLE=VALEUR)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={editCustomEnv}
+                        onChange={(e) => setEditCustomEnv(e.target.value)}
+                        placeholder="Ex: STEAM_COMPAT=1"
+                        className="w-full px-3 py-2 rounded-xl bg-bg-900 border border-white/15 text-xs text-white font-mono"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <button
                   type="submit"
@@ -1071,57 +1364,11 @@ export default function ServerDashboard({
                 >
                   Enregistrer et appliquer au serveur
                 </button>
-              </div>
-
-              {/* Option Clonage activable/désactivable à tout moment */}
-              <label className="flex items-start justify-between gap-4 p-4 rounded-xl bg-bg-950 border border-white/10 hover:border-emerald-500/40 cursor-pointer transition">
-                <div>
-                  <div className="text-xs font-bold text-white flex items-center gap-2">
-                    Autoriser mes potes à sauvegarder / cloner ce serveur
-                    <span
-                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                        selected.allowClone
-                          ? 'bg-emerald-500/20 text-emerald-300'
-                          : 'bg-white/10 text-slate-400'
-                      }`}
-                    >
-                      {selected.allowClone ? 'ACTIVÉ' : 'DÉSACTIVÉ'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-                    Si coché, tu peux partager une copie complète (monde + mods) pour que tes amis reproduisent ce serveur chez eux en 1 clic.
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={Boolean(selected.allowClone)}
-                  onChange={(e) => onUpdateConfig(selected.id, { allowClone: e.target.checked })}
-                  className="mt-0.5 w-5 h-5 accent-emerald-500 rounded cursor-pointer shrink-0"
-                />
-              </label>
-
-              {/* Auto-veille économique */}
-              <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <Moon className="w-4 h-4 text-brand-400" />
-                  <div>
-                    <div className="text-xs font-bold text-white">Mise en veille automatique</div>
-                    <div className="text-[11px] text-slate-400">
-                      Sauvegarde et éteint le serveur si personne ne joue pendant un moment.
-                    </div>
-                  </div>
-                </div>
-                <select
-                  value={selected.idleStopMinutes ?? 0}
-                  onChange={(e) =>
-                    onUpdateConfig(selected.id, { idleStopMinutes: Number(e.target.value) })
-                  }
-                  className="px-3 py-2 rounded-xl bg-bg-950 border border-white/10 text-xs text-white"
-                >
-                  <option value={0}>Désactivée (reste allumé)</option>
-                  <option value={30}>Après 30 min sans joueur</option>
-                  <option value={60}>Après 1 heure sans joueur</option>
-                </select>
+                {isRunning && (
+                  <span className="text-[11px] text-amber-300">
+                    Les interrupteurs ci-dessus s’appliquent en direct ; arrête le serveur pour changer le port, la RAM ou les réglages du jeu.
+                  </span>
+                )}
               </div>
             </form>
 
@@ -1245,29 +1492,112 @@ export default function ServerDashboard({
         {/* ONGLET 4 : CONSOLE PRO */}
         {subTab === 'console' && (
           <div className="rounded-2xl bg-bg-900 border border-white/10 p-4 flex flex-col gap-3">
-            <div className="h-72 overflow-y-auto rounded-xl bg-bg-950 border border-white/10 p-3 font-mono text-xs space-y-1">
-              {logs.length === 0 ? (
-                <div className="text-slate-500">En attente des messages du serveur...</div>
-              ) : (
-                logs.map((entry, idx) => (
-                  <div
-                    key={idx}
-                    className={
-                      entry.level === 'error'
-                        ? 'text-rose-400'
-                        : entry.level === 'success'
-                        ? 'text-emerald-400 font-semibold'
-                        : entry.level === 'command'
-                        ? 'text-brand-300 font-semibold'
-                        : entry.level === 'warn'
-                        ? 'text-amber-300'
-                        : 'text-slate-300'
-                    }
+            {/* Barre d'outils Console : filtres + Copier + Vider + Commandes rapides */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1 bg-bg-950 p-1 rounded-xl border border-white/10">
+                {[
+                  { id: 'all', label: `Tout (${logs.length})` },
+                  { id: 'error', label: 'Erreurs' },
+                  { id: 'success', label: 'Succès' },
+                  { id: 'command', label: 'Commandes' },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setLogFilter(f.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                      logFilter === f.id ? 'bg-brand-600 text-white' : 'text-slate-400 hover:text-white'
+                    }`}
                   >
-                    <span className="text-slate-600 mr-2">[{entry.ts}]</span>
-                    <span className="break-all">{entry.text}</span>
-                  </div>
-                ))
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onCopy(
+                      logs.map((l) => `[${l.ts}] ${l.text}`).join('\n'),
+                      'Logs de la console copiés !'
+                    )
+                  }
+                  className="px-2.5 py-1.5 rounded-lg bg-bg-950 hover:bg-bg-800 border border-white/10 text-[11px] font-bold text-slate-300 flex items-center gap-1"
+                >
+                  <Copy className="w-3 h-3" /> Copier les logs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onClearLogs?.(selected.id)}
+                  className="px-2.5 py-1.5 rounded-lg bg-bg-950 hover:bg-rose-500/20 border border-white/10 text-[11px] font-bold text-slate-300 hover:text-rose-200 flex items-center gap-1"
+                >
+                  <Trash2 className="w-3 h-3" /> Vider
+                </button>
+              </div>
+            </div>
+
+            {/* Raccourcis commandes rapides 1-clic */}
+            {isRunning && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-slate-400 mr-1">Commandes rapides :</span>
+                {(selected.gameId === 'minecraft-java'
+                  ? [
+                      { label: 'Sauvegarder', cmd: 'save-all' },
+                      { label: 'Jour', cmd: 'time set day' },
+                      { label: 'Beau temps', cmd: 'weather clear' },
+                      { label: 'Garder inventaire', cmd: 'gamerule keepInventory true' },
+                      { label: 'Liste joueurs', cmd: 'list' },
+                    ]
+                  : selected.gameId === 'terraria' || selected.gameId === 'tmodloader'
+                  ? [
+                      { label: 'Sauvegarder', cmd: 'save' },
+                      { label: 'Jour (Aube)', cmd: 'dawn' },
+                      { label: 'Midi', cmd: 'noon' },
+                      { label: 'Joueurs', cmd: 'playing' },
+                    ]
+                  : [
+                      { label: 'Statut', cmd: 'status' },
+                      { label: 'Sauvegarder', cmd: 'save' },
+                      { label: 'Aide', cmd: 'help' },
+                    ]
+                ).map((q) => (
+                  <button
+                    key={q.cmd}
+                    type="button"
+                    onClick={() => onSendCommand(selected.id, q.cmd)}
+                    className="px-2.5 py-1 rounded-lg bg-brand-500/15 hover:bg-brand-500/25 border border-brand-500/30 text-[11px] font-bold text-brand-200 transition"
+                  >
+                    {q.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="h-80 overflow-y-auto rounded-xl bg-bg-950 border border-white/10 p-3 font-mono text-xs space-y-1">
+              {logs.filter((e) => logFilter === 'all' || e.level === logFilter || (logFilter === 'error' && e.level === 'warn')).length === 0 ? (
+                <div className="text-slate-500">Aucun message correspondant pour le moment...</div>
+              ) : (
+                logs
+                  .filter((e) => logFilter === 'all' || e.level === logFilter || (logFilter === 'error' && e.level === 'warn'))
+                  .map((entry, idx) => (
+                    <div
+                      key={idx}
+                      className={
+                        entry.level === 'error'
+                          ? 'text-rose-400'
+                          : entry.level === 'success'
+                          ? 'text-emerald-400 font-semibold'
+                          : entry.level === 'command'
+                          ? 'text-brand-300 font-semibold'
+                          : entry.level === 'warn'
+                          ? 'text-amber-300'
+                          : 'text-slate-300'
+                      }
+                    >
+                      <span className="text-slate-600 mr-2">[{entry.ts}]</span>
+                      <span className="break-all">{entry.text}</span>
+                    </div>
+                  ))
               )}
               <div ref={consoleEndRef} />
             </div>

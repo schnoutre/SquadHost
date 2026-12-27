@@ -23,8 +23,10 @@ contextBridge.exposeInMainWorld('squadhost', {
   installServer: (serverId) => ipcRenderer.invoke('servers:install', serverId),
   startServer: (serverId) => ipcRenderer.invoke('servers:start', serverId),
   stopServer: (serverId) => ipcRenderer.invoke('servers:stop', serverId),
+  restartServer: (serverId) => ipcRenderer.invoke('servers:restart', serverId),
   sendCommand: (serverId, cmd) => ipcRenderer.invoke('servers:command', serverId, cmd),
   getServerLogs: (serverId) => ipcRenderer.invoke('servers:logs', serverId),
+  clearServerLogs: (serverId) => ipcRenderer.invoke('servers:clear-logs', serverId),
   createBackup: (serverId) => ipcRenderer.invoke('servers:backup', serverId),
   restoreBackup: (serverId, backupId) =>
     ipcRenderer.invoke('servers:restore-backup', serverId, backupId),
@@ -91,9 +93,18 @@ contextBridge.exposeInMainWorld('squadhost', {
   openWindowsFirewall: (ports, name) => ipcRenderer.invoke('network:open-firewall', ports, name),
   getPublicIp: () => ipcRenderer.invoke('network:public-ip'),
 
-  // Paramètres & Discord
+  // Paramètres, Stockage, Outils & Discord
   updateSettings: (partial) => ipcRenderer.invoke('settings:update', partial),
   testDiscordWebhook: (url) => ipcRenderer.invoke('discord:test', url),
+  getStorageStats: () => ipcRenderer.invoke('app:storage-stats'),
+  getToolsStatus: () => ipcRenderer.invoke('app:tools-status'),
+  openDataDir: () => ipcRenderer.invoke('app:open-data-dir'),
+  pickServersDir: () => ipcRenderer.invoke('app:pick-servers-dir'),
+  removeCustomFolder: (folderPath) => ipcRenderer.invoke('app:remove-custom-folder', folderPath),
+  cleanTempLogs: () => ipcRenderer.invoke('app:clean-temp-logs'),
+  reinstallTool: (toolName) => ipcRenderer.invoke('app:reinstall-tool', toolName),
+  exportSettings: () => ipcRenderer.invoke('app:export-settings'),
+  importSettings: () => ipcRenderer.invoke('app:import-settings'),
 
   // Utilitaires
   copyText: (text) => ipcRenderer.invoke('util:copy', text),
