@@ -572,16 +572,36 @@ class ServerManager extends EventEmitter {
       const cfgDir = path.join(dir, 'Configs');
       fs.mkdirSync(cfgDir, { recursive: true });
 
-      const readEcoJson = (baseName) => {
-        const livePath = path.join(cfgDir, `${baseName}.eco`);
-        const tplPath = path.join(cfgDir, `${baseName}.eco.template`);
-        const srcPath = fs.existsSync(livePath) ? livePath : fs.existsSync(tplPath) ? tplPath : null;
-        if (!srcPath) return {};
+      const readJsonNoBom = (filePath) => {
+        if (!fs.existsSync(filePath)) return null;
         try {
-          return JSON.parse(fs.readFileSync(srcPath, 'utf8'));
+          const raw = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
+          return JSON.parse(raw);
         } catch {
-          return {};
+          return null;
         }
+      };
+
+      const deepMerge = (base, override) => {
+        if (!override || typeof override !== 'object' || Array.isArray(override)) {
+          return override !== undefined ? override : base;
+        }
+        const out = base && typeof base === 'object' && !Array.isArray(base) ? { ...base } : {};
+        for (const [k, v] of Object.entries(override)) {
+          if (v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k])) {
+            out[k] = deepMerge(out[k], v);
+          } else if (v !== undefined) {
+            out[k] = v;
+          }
+        }
+        return out;
+      };
+
+      // Charge toujours le .eco.template complet (sans BOM) comme socle puis fusionne le .eco existant
+      const readEcoJson = (baseName) => {
+        const tpl = readJsonNoBom(path.join(cfgDir, `${baseName}.eco.template`)) || {};
+        const live = readJsonNoBom(path.join(cfgDir, `${baseName}.eco`)) || {};
+        return deepMerge(tpl, live);
       };
 
       // 1. Network.eco
@@ -603,7 +623,10 @@ class ServerManager extends EventEmitter {
       diff.GameSettings.GameSpeed = opts.gameSpeed || 'Normal';
       diff.GameSettings.HasMeteor = opts.hasMeteor !== false;
       diff.GameSettings.ExhaustionEnabled = Boolean(opts.exhaustion);
-      diff.GameSettings.AnimalBehavior = opts.animals || 'AttackNormally';
+      const animalMap = { NoAttack: 'None', Aggressive: 'AttackNormally' };
+      const validAnimals = new Set(['None', 'DefensiveOnly', 'AttackNormally']);
+      const rawAnimal = animalMap[opts.animals] || opts.animals || 'AttackNormally';
+      diff.GameSettings.AnimalBehavior = validAnimals.has(rawAnimal) ? rawAnimal : 'AttackNormally';
       diff.GameSettings.AdvancedGameSettings = diff.GameSettings.AdvancedGameSettings || {};
       const adv = diff.GameSettings.AdvancedGameSettings;
       adv.MeteorImpactInDays = Number(opts.meteorDays ?? 30);
@@ -615,7 +638,7 @@ class ServerManager extends EventEmitter {
       adv.WeightMultiplier = Number(opts.weightMult ?? 1.0);
       fs.writeFileSync(path.join(cfgDir, 'Difficulty.eco'), JSON.stringify(diff, null, 2), 'utf8');
 
-      // 3. WorldGenerator.eco (taille du monde)
+      // 3. WorldGenerator.eco (taille du monde — conserve intégralement HeightmapModule & biomes du template)
       const wg = readEcoJson('WorldGenerator');
       const sizePreset = opts.mapSize || 'Small';
       const dimsByPreset = {
@@ -871,9 +894,11 @@ class ServerManager extends EventEmitter {
         if (opts.hammerMode) args.push('-setkey', 'nobuildcost');
         break;
       }
-      case 'eco':
-        args = ['-nogui'];
+      case 'eco': {
+        const token = String(opts.ecoUserToken || '').trim();
+        args = token ? ['-nogui', `-userToken=${token}`] : ['-nogui', '-offline'];
         break;
+      }
       case 'palworld':
         args = [`-port=${srv.port}`, `-players=${srv.maxPlayers}`, '-useperfthreads', '-NoAsyncLoadingThread', '-UseMultithreadForDS'];
         break;
@@ -1069,6 +1094,7 @@ class ServerManager extends EventEmitter {
 
       // Si le jeu ne log pas un message "Done", on le passe "running" après 5 secondes s'il tourne toujours
       const fallbackOnlineTimer = setTimeout(markServerOnline, 5000);
+      let lastErrorLine = '';
 
       const handleOutput = (buf, isErr = false) => {
         const text = buf.toString('utf8');
@@ -1080,9 +1106,22 @@ class ServerManager extends EventEmitter {
 
           const low = line.toLowerCase();
           if (
+            isErr ||
+            low.includes('exception') ||
+            low.includes('failed to start') ||
+            low.includes('fatal') ||
+            low.includes('[error]') ||
+            low.includes('error:')
+          ) {
+            lastErrorLine = line.slice(0, 260);
+          }
+
+          if (
             st.status === 'starting' &&
             (low.includes('done (') ||
               low.includes('server started') ||
+              low.includes('server initialization finished') ||
+              low.includes('startup complete') ||
               low.includes('game server connected') ||
               low.includes('listening on') ||
               low.includes('type \'help\'') ||
@@ -1099,13 +1138,49 @@ class ServerManager extends EventEmitter {
 
       proc.on('exit', (code) => {
         clearTimeout(fallbackOnlineTimer);
+        const wasStarting = st.status === 'starting';
+        const wasStopping = st.status === 'stopping';
         this._clearServerTimers(serverId);
         this.processes.delete(serverId);
-        st.status = 'stopped';
         st.pid = null;
         st.startedAt = null;
         st.onlinePlayers = [];
-        this._pushLog(serverId, `Serveur arrêté (code ${code ?? 0}).`);
+
+        if (!wasStopping && (wasStarting || (code !== null && code !== 0))) {
+          let errMsg = lastErrorLine;
+          // Pour Eco, lire la dernière erreur du dossier Logs si stdout était muet
+          if (!errMsg && srv.gameId === 'eco') {
+            try {
+              const logsDir = path.join(srv.installDir, 'Logs');
+              if (fs.existsSync(logsDir)) {
+                const latest = fs
+                  .readdirSync(logsDir)
+                  .filter((f) => f.endsWith('.log'))
+                  .map((f) => ({ f, m: fs.statSync(path.join(logsDir, f)).mtimeMs }))
+                  .sort((a, b) => b.m - a.m)[0];
+                if (latest) {
+                  const content = fs.readFileSync(path.join(logsDir, latest.f), 'utf8');
+                  const msgMatch = content.match(/Message:\s*(.+)/);
+                  if (msgMatch) errMsg = msgMatch[1].trim().slice(0, 260);
+                }
+              }
+            } catch {}
+          }
+
+          if (/strange cloud|usertoken|authentication/i.test(errMsg)) {
+            errMsg =
+              "Eco demande un Token Serveur (play.eco/account) ou le mode hors-ligne. Va dans Réglages faciles → Token Serveur Eco.";
+          } else if (!errMsg) {
+            errMsg = `Le serveur s'est arrêté tout seul au démarrage (code ${code ?? '?'}). Ouvre l'onglet "Console (pro)" pour voir les détails.`;
+          }
+
+          st.status = 'error';
+          st.error = errMsg;
+          this._pushLog(serverId, `Erreur de démarrage : ${errMsg}`, 'error');
+        } else {
+          st.status = 'stopped';
+          this._pushLog(serverId, `Serveur arrêté (code ${code ?? 0}).`);
+        }
         this._emitState(serverId);
       });
 

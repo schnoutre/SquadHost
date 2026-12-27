@@ -402,9 +402,9 @@ const BASE_GAMES_CATALOG = [
       ]},
       { key: 'exhaustion', label: 'Limiter le temps de jeu par jour (Fatigue)', type: 'toggle', default: false },
       { key: 'animals', label: 'Comportement des animaux sauvages', type: 'select', default: 'AttackNormally', options: [
-        { value: 'NoAttack', label: 'Pacifiques (n’attaquent jamais)' },
-        { value: 'AttackNormally', label: 'Normal' },
-        { value: 'Aggressive', label: 'Agressifs' },
+        { value: 'None', label: 'Pacifiques (n’attaquent jamais)' },
+        { value: 'DefensiveOnly', label: 'Défensifs (ripostent seulement si attaqués)' },
+        { value: 'AttackNormally', label: 'Normal (prédateurs actifs)' },
       ]},
       { key: 'mapSize', label: 'Taille de la planète (nouveau monde)', type: 'select', default: 'Small', options: [
         { value: 'VerySmall', label: 'Très petite (48x48 — ultra léger)' },
@@ -412,6 +412,13 @@ const BASE_GAMES_CATALOG = [
         { value: 'Medium', label: 'Moyenne (100x100)' },
         { value: 'Large', label: 'Grande (140x140)' },
       ]},
+      {
+        key: 'ecoUserToken',
+        label: 'Token Serveur Eco (play.eco/account — vide = démarrage hors-ligne)',
+        type: 'text',
+        default: '',
+        placeholder: 'Colle ton User Token depuis play.eco/account pour jouer en ligne avec Steam',
+      },
     ],
     configType: 'eco',
   },

@@ -357,14 +357,49 @@ export default function ServerDashboard({
           )}
 
           {selected.runtime?.error && (
-            <div className="p-3.5 bg-rose-500/15 border-t border-rose-500/30 flex items-center justify-between gap-3 text-xs text-rose-200">
-              <span>Erreur : {selected.runtime.error}</span>
-              <button
-                onClick={() => onReinstallServer(selected.id)}
-                className="px-3 py-1.5 rounded-lg bg-rose-500/30 hover:bg-rose-500/40 font-bold shrink-0"
-              >
-                Réessayer
-              </button>
+            <div className="p-3.5 bg-rose-500/15 border-t border-rose-500/30 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-200">
+              <span className="flex-1 min-w-[200px]">Erreur : {selected.runtime.error}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => setSubTab('console')}
+                  className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold"
+                >
+                  Voir la console
+                </button>
+                <button
+                  onClick={() => (selected.installed ? onStartServer(selected.id) : onReinstallServer(selected.id))}
+                  className="px-3 py-1.5 rounded-lg bg-rose-500/30 hover:bg-rose-500/40 font-bold"
+                >
+                  {selected.installed ? 'Relancer' : 'Réessayer'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {selected.gameId === 'eco' && !selected.options?.ecoUserToken && (
+            <div className="p-3.5 bg-sky-500/10 border-t border-sky-500/25 flex flex-wrap items-center justify-between gap-3 text-xs text-sky-100">
+              <div className="flex-1 min-w-[240px]">
+                <strong className="text-sky-300">Astuce Eco (Strange Cloud) :</strong> Sans Token, ton serveur
+                démarre automatiquement en <strong>mode hors-ligne (-offline)</strong>. Pour que tes potes Steam
+                rejoignent normalement en ligne, génère ton <strong>User Token</strong> gratuit sur{' '}
+                <span className="underline">play.eco/account</span> et colle-le dans{' '}
+                <strong>Réglages faciles → Token Serveur Eco</strong>.
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => window.squadhost?.openExternal('https://play.eco/account')}
+                  className="px-3 py-1.5 rounded-lg bg-sky-500/25 hover:bg-sky-500/35 text-sky-100 font-bold flex items-center gap-1.5"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Ouvrir play.eco
+                </button>
+                <button
+                  onClick={() => setSubTab('settings')}
+                  className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold"
+                >
+                  Coller mon Token
+                </button>
+              </div>
             </div>
           )}
 
@@ -965,7 +1000,9 @@ export default function ServerDashboard({
                     {selected.game.extraOptions.map((opt) => (
                       <div
                         key={opt.key}
-                        className="p-3 rounded-xl bg-bg-900 border border-white/10 flex items-center justify-between gap-3"
+                        className={`p-3 rounded-xl bg-bg-900 border border-white/10 flex items-center justify-between gap-3 ${
+                          opt.key === 'ecoUserToken' ? 'md:col-span-2 flex-col sm:flex-row sm:items-center' : ''
+                        }`}
                       >
                         <label className="text-xs font-semibold text-slate-200 leading-snug">
                           {opt.label}
@@ -1014,8 +1051,10 @@ export default function ServerDashboard({
                             onChange={(e) =>
                               setEditOptions({ ...editOptions, [opt.key]: e.target.value })
                             }
-                            placeholder="Optionnel"
-                            className="w-40 px-3 py-1.5 rounded-lg bg-bg-950 border border-white/15 text-xs text-white"
+                            placeholder={opt.placeholder || 'Optionnel'}
+                            className={`${
+                              opt.key === 'ecoUserToken' ? 'w-full sm:w-80' : 'w-40'
+                            } px-3 py-1.5 rounded-lg bg-bg-950 border border-white/15 text-xs text-white`}
                           />
                         )}
                       </div>

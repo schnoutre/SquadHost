@@ -221,7 +221,9 @@ export default function CreateServerModal({ game, system, onClose, onConfirm }) 
                   <div
                     key={opt.key}
                     className={`p-2.5 rounded-xl bg-bg-950/80 border border-white/5 flex flex-col justify-between gap-1.5 ${
-                      opt.key === 'map' || opt.key === 'world' || opt.key === 'scenario' ? 'sm:col-span-2' : ''
+                      opt.key === 'map' || opt.key === 'world' || opt.key === 'scenario' || opt.key === 'ecoUserToken'
+                        ? 'sm:col-span-2'
+                        : ''
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -264,7 +266,7 @@ export default function CreateServerModal({ game, system, onClose, onConfirm }) 
                         type="text"
                         value={options[opt.key] ?? ''}
                         onChange={(e) => setOptions({ ...options, [opt.key]: e.target.value })}
-                        placeholder="Optionnel"
+                        placeholder={opt.placeholder || 'Optionnel'}
                         className="w-full px-3 py-1.5 rounded-lg bg-bg-900 border border-white/10 text-xs text-white"
                       />
                     )}

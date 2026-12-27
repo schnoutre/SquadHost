@@ -876,7 +876,7 @@ const QUICK_PROFILES_BY_GAME = {
       options: {
         collaboration: 'NoCollaboration', gameSpeed: 'Fast', growthRate: '3.0', craftResource: '0.5',
         craftTime: '0.25', skillCost: '0.25', stackSize: '5.0', weightMult: '0.5',
-        hasMeteor: false, exhaustion: false, animals: 'NoAttack',
+        hasMeteor: false, exhaustion: false, animals: 'None',
       },
     },
     {

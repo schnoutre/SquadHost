@@ -72,9 +72,9 @@ const ENUM_OPTIONS = {
     { value: 'VeryFast', label: 'Très rapide (x2)' },
   ],
   AnimalBehavior: [
-    { value: 'NoAttack', label: 'Pacifiques (n’attaquent jamais)' },
-    { value: 'AttackNormally', label: 'Normal' },
-    { value: 'Aggressive', label: 'Agressifs' },
+    { value: 'None', label: 'Pacifiques (n’attaquent jamais)' },
+    { value: 'DefensiveOnly', label: 'Défensifs (ripostent seulement si attaqués)' },
+    { value: 'AttackNormally', label: 'Normal (prédateurs actifs)' },
   ],
   SimulationLevel: [
     { value: 'Low', label: 'Faible (léger pour le PC)' },
@@ -693,13 +693,14 @@ function parseScalar(str) {
 }
 
 function parseConfigFileVisual(relPath, content) {
+  const cleanContent = String(content ?? '').replace(/^\uFEFF/, '');
   const lower = relPath.toLowerCase();
   const isJson = lower.endsWith('.json') || lower.endsWith('.eco') || lower.endsWith('.eco.template');
   const isXml = lower.endsWith('.xml');
 
   if (isJson) {
     try {
-      const parsed = JSON.parse(content);
+      const parsed = JSON.parse(cleanContent);
       const fields = flattenJsonToFields(parsed);
       return { format: 'json', friendlyName: getFriendlyFileName(relPath), fields };
     } catch {
@@ -708,21 +709,22 @@ function parseConfigFileVisual(relPath, content) {
   }
 
   if (isXml) {
-    const fields = parseXmlPropertyFile(content);
+    const fields = parseXmlPropertyFile(cleanContent);
     return { format: fields.length ? 'xml' : 'raw', friendlyName: getFriendlyFileName(relPath), fields };
   }
 
-  const kvFields = parseKeyValueFile(content);
+  const kvFields = parseKeyValueFile(cleanContent);
   return { format: kvFields.length ? 'kv' : 'raw', friendlyName: getFriendlyFileName(relPath), fields: kvFields };
 }
 
 function applyVisualEditsToContent(relPath, originalContent, updatesMap) {
+  const cleanOriginal = String(originalContent ?? '').replace(/^\uFEFF/, '');
   const lower = relPath.toLowerCase();
   const isJson = lower.endsWith('.json') || lower.endsWith('.eco') || lower.endsWith('.eco.template');
   const isXml = lower.endsWith('.xml');
 
   if (isJson) {
-    const parsed = JSON.parse(originalContent);
+    const parsed = JSON.parse(cleanOriginal);
     for (const [dotPath, val] of Object.entries(updatesMap)) {
       setNestedValue(parsed, dotPath, val);
     }
@@ -730,7 +732,7 @@ function applyVisualEditsToContent(relPath, originalContent, updatesMap) {
   }
 
   if (isXml) {
-    let xml = originalContent;
+    let xml = cleanOriginal;
     for (const [pKey, val] of Object.entries(updatesMap)) {
       const key = pKey.replace(/^XML::/, '');
       const rx = new RegExp(`(<property\\s+name="${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"\\s+value=")[^"]*("\\s*/>)`, 'i');
